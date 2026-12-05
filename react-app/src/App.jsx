@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import './App.css';
 import { SummaryCards } from './components/SummaryCards.jsx';
 import { DataTable } from './components/DataTable.jsx';
@@ -11,6 +11,9 @@ import { DividendCalendar } from './components/DividendCalendar.jsx';
 import { CartaoChart } from './components/CartaoChart.jsx';
 import { FollowUpChart } from './components/FollowUpChart.jsx';
 import { MesAtualView } from './components/MesAtualView.jsx';
+import { FinanceView } from './components/FinanceView.jsx';
+import { FinancePendingView } from './components/FinancePendingView.jsx';
+import { FinanceCardsView } from './components/FinanceCardsView.jsx';
 import { AllocationChart } from './components/AllocationChart.jsx';
 import { InvestmentPlanChart } from './components/InvestmentPlanChart.jsx';
 import { InvestmentBenchmarkChart } from './components/InvestmentBenchmarkChart.jsx';
@@ -21,29 +24,20 @@ import { transformConsolidado, transformProventos, transformCartaoDetalhe, trans
 
 const WALLET_TABS = [
     { id: 'resumo', label: 'Resumo' },
+    ...(import.meta.env.DEV ? [
+        { id: 'controle', label: 'Gestão' }, { id: 'cartoes', label: 'Cartões' },
+    ] : []),
     { id: 'posicoes', label: 'Posições' },
     { id: 'proventos', label: 'Proventos' },
     { id: 'patrimonio', label: 'Patrimônio' },
     { id: 'rentabilidade', label: 'Rentabilidade' },
     { id: 'lancamentos', label: 'Lançamentos' },
+    ...(import.meta.env.DEV ? [{ id: 'configuracao', label: 'Configuração' }, { id: 'pendencias', label: 'Pendências' }] : []),
 ];
-
-const PATRIMONIO_LABELS = ['acao', 'acoes', 'renda fixa', 'previdencia', 'cripto', 'td ipca'];
 
 function getCell(row, keys) {
     const foundKey = keys.find((key) => Object.prototype.hasOwnProperty.call(row, key));
     return foundKey ? row[foundKey] : undefined;
-}
-
-function normalizeLabel(value) {
-    return String(value ?? '')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase();
-}
-
-function formatCurrency(value) {
-    return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 function App() {
@@ -81,47 +75,6 @@ function App() {
         loadDefaultData();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-    const lucroLiquido = useMemo(() => {
-        const now = new Date();
-        const currentMonth = `${String(now.getFullYear()).slice(-2)}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const currentMonthIndex = investments.labels.indexOf(currentMonth);
-
-        if (currentMonthIndex === -1) return 0;
-
-        return investments.series.reduce(
-            (sum, item) => sum + (item.values[currentMonthIndex] ?? 0),
-            0,
-        );
-    }, [investments]);
-
-    const patrimonioTotal = useMemo(() => {
-        const now = new Date();
-        const currentMonth = `${String(now.getFullYear()).slice(-2)}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const currentMonthIndex = investments.labels.indexOf(currentMonth);
-
-        if (currentMonthIndex === -1) return 0;
-
-        return investments.series.reduce((sum, item) => {
-            const label = normalizeLabel(item.label);
-            const isPatrimonio = PATRIMONIO_LABELS.some((target) => label.includes(target));
-            return isPatrimonio ? sum + (item.values[currentMonthIndex] ?? 0) : sum;
-        }, 0);
-    }, [investments]);
-
-    const carteiraStats = useMemo(() => {
-        const ultimoMes = investments.labels.at(-1) || months.at(-1) || '-';
-        const ativos = stocks.rows.length;
-        const classes = investments.series.filter((item) => !item.label?.toLowerCase().includes('apartamento')).length;
-        const anosProventos = proventos.years.length;
-
-        return [
-            { label: 'Ativos em carteira', value: String(ativos) },
-            { label: 'Classes acompanhadas', value: String(classes) },
-            { label: 'Último período', value: ultimoMes },
-            { label: 'Histórico de proventos', value: anosProventos ? `${anosProventos} anos` : '-' },
-        ];
-    }, [investments, months, proventos.years.length, stocks.rows.length]);
 
     const loadDefaultData = async () => {
         setLoading(true);
@@ -266,126 +219,89 @@ function App() {
             <header className="site-header">
                 <div className="site-header-inner">
                     <div className="brand">
-                        <div className="logo-mark">10</div>
-                        <div>
-                            <p className="eyebrow">Carteira pública</p>
-                            <strong>Gestão Financeira</strong>
-                        </div>
+                        <h1>Gestão Financeira</h1>
                     </div>
+                    <nav className="wallet-menu" aria-label="Seções da carteira">
+                        {WALLET_TABS.map((item) => (
+                            <button key={item.id} type="button"
+                                aria-current={activeMenu === item.id ? 'page' : undefined}
+                                onClick={() => setActiveMenu(item.id)}>
+                                {item.label}
+                            </button>
+                        ))}
+                    </nav>
                     <div className="header-actions">
                         <span className="sync-pill">{lastUpdate ? 'Atualizado' : 'Carregando'}</span>
-                        <button type="button" className="btn primary" onClick={loadDefaultData}>
+                        <button type="button" className="text-action" onClick={loadDefaultData}>
                             Recarregar
                         </button>
                     </div>
                 </div>
             </header>
 
-            <main className="content">
-                <section className="wallet-hero">
-                    <div>
-                        <p className="eyebrow">Minha carteira</p>
-                        <h1>Gestão Financeira</h1>
-                        <p className="muted">
-                            Acompanhamento visual da carteira, posições, proventos, patrimônio,
-                            rentabilidade e lançamentos com dados do Google Sheets.
-                        </p>
-                    </div>
-                    <div className="wallet-totals">
-                        <div className="wallet-total">
-                            <span>Patrimônio total</span>
-                            <strong>{formatCurrency(patrimonioTotal)}</strong>
-                            <small>Ações, renda fixa, previdência, cripto e TD IPCA +7.91%</small>
-                        </div>
-                        <div className="wallet-total">
-                            <span>Lucro Líquido</span>
-                            <strong>{formatCurrency(lucroLiquido)}</strong>
-                            <small>
-                                {lastUpdate
-                                    ? `${lastUpdate.source} em ${lastUpdate.at.toLocaleString('pt-BR')}`
-                                    : 'Aguardando dados'}
-                            </small>
-                        </div>
-                    </div>
-                </section>
-
-                <nav className="wallet-tabs" aria-label="Seções da carteira">
-                    {WALLET_TABS.map((item) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            className={`wallet-tab ${activeMenu === item.id ? 'active' : ''}`}
-                            onClick={() => setActiveMenu(item.id)}
-                        >
-                            {item.label}
-                        </button>
-                    ))}
-                </nav>
-
-                <section className="page">
-                    {activeMenu === 'resumo' ? (
-                        <>
-                            <StatusBanner status={status} loading={loading} lastUpdate={lastUpdate} />
-                            <div className="metric-grid">
-                                {carteiraStats.map((item) => (
-                                    <div className="metric-card" key={item.label}>
-                                        <span>{item.label}</span>
-                                        <strong>{item.value}</strong>
-                                    </div>
-                                ))}
-                            </div>
-                            <InvestmentChart labels={investments.labels} series={investments.series} title="Evolução da carteira" />
-                            <FinancialChart
-                                labels={financial.labels}
-                                credits={financial.credits}
-                                redemptionRealized={financial.redemptionRealized}
-                                debits={financial.debits}
-                                investmentRealized={financial.investmentRealized}
-                                consolidated={financial.consolidated}
-                            />
-                        </>
-                    ) : activeMenu === 'posicoes' ? (
-                        <>
-                            <AllocationChart labels={investments.labels} series={investments.series} excludeLabels={['Apartamento']} />
-                            <ActionsTable headers={stocks.headers} rows={stocks.rows} />
-                            {renderNetoInvest()}
-                        </>
-                    ) : activeMenu === 'proventos' ? (
-                        <>
-                            <ProventosChart
-                                years={proventos.years}
-                                months={proventos.months}
-                                valuesByYear={proventos.valuesByYear}
-                                rendaAnualEsperada={rendaAnualEsperada}
-                            />
-                            <DividendCalendar rows={stocks.rows} />
-                            <RendaProjetivaView data={rendaProjetiva} acoesCarteira={stocks.rows} />
-                        </>
-                    ) : activeMenu === 'patrimonio' ? (
-                        <>
-                            <InvestmentChart labels={investments.labels} series={investments.series} title="Patrimônio consolidado" />
-                            <SummaryCards totals={totals} months={months} rowCount={rows.length} />
-                            <DataTable rows={rows} months={months} />
-                        </>
-                    ) : activeMenu === 'rentabilidade' ? (
-                        <>
-                            <InvestmentBenchmarkChart labels={investments.labels} series={investments.series} cashFlows={investments.cashFlows} />
-                            <InvestmentPlanChart
-                                labels={financial.labels}
-                                investmentPlanned={financial.investmentPlanned}
-                                investmentRealized={financial.investmentRealized}
-                                redemptionPlanned={financial.redemptionPlanned}
-                                redemptionRealized={financial.redemptionRealized}
-                            />
-                            <FollowUpChart data={followUp} />
-                        </>
-                    ) : (
-                        <>
-                            <MesAtualView data={atual} />
-                            <CartaoChart entries={cartaoDetalhe.entries} />
-                        </>
-                    )}
-                </section>
+            <main className="content" data-section={activeMenu}>
+                {activeMenu === 'resumo' ? (
+                    <>
+                        <StatusBanner status={status} loading={loading} lastUpdate={lastUpdate} />
+                        <InvestmentChart labels={investments.labels} series={investments.series} title="Evolução da carteira" />
+                        <FinancialChart
+                            labels={financial.labels}
+                            credits={financial.credits}
+                            redemptionRealized={financial.redemptionRealized}
+                            debits={financial.debits}
+                            investmentRealized={financial.investmentRealized}
+                            consolidated={financial.consolidated}
+                        />
+                    </>
+                ) : activeMenu === 'posicoes' ? (
+                    <>
+                        <AllocationChart labels={investments.labels} series={investments.series} excludeLabels={['Apartamento']} />
+                        <ActionsTable headers={stocks.headers} rows={stocks.rows} />
+                        {renderNetoInvest()}
+                    </>
+                ) : activeMenu === 'proventos' ? (
+                    <>
+                        <ProventosChart
+                            years={proventos.years}
+                            months={proventos.months}
+                            valuesByYear={proventos.valuesByYear}
+                            rendaAnualEsperada={rendaAnualEsperada}
+                        />
+                        <DividendCalendar rows={stocks.rows} />
+                        <RendaProjetivaView data={rendaProjetiva} acoesCarteira={stocks.rows} />
+                    </>
+                ) : activeMenu === 'patrimonio' ? (
+                    <>
+                        <InvestmentChart labels={investments.labels} series={investments.series} title="Patrimônio consolidado" />
+                        <SummaryCards totals={totals} months={months} rowCount={rows.length} />
+                        <DataTable rows={rows} months={months} />
+                    </>
+                ) : activeMenu === 'rentabilidade' ? (
+                    <>
+                        <InvestmentBenchmarkChart labels={investments.labels} series={investments.series} cashFlows={investments.cashFlows} />
+                        <InvestmentPlanChart
+                            labels={financial.labels}
+                            investmentPlanned={financial.investmentPlanned}
+                            investmentRealized={financial.investmentRealized}
+                            redemptionPlanned={financial.redemptionPlanned}
+                            redemptionRealized={financial.redemptionRealized}
+                        />
+                        <FollowUpChart data={followUp} />
+                    </>
+                ) : activeMenu === 'pendencias' ? (
+                    <FinancePendingView />
+                ) : activeMenu === 'controle' ? (
+                    <FinanceView key="gestao" />
+                ) : activeMenu === 'cartoes' ? (
+                    <FinanceCardsView />
+                ) : activeMenu === 'configuracao' ? (
+                    <FinanceView key="configuracao" accountingConfig />
+                ) : (
+                    <>
+                        <MesAtualView data={atual} />
+                        <CartaoChart entries={cartaoDetalhe.entries} />
+                    </>
+                )}
             </main>
         </div>
     );

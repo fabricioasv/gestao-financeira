@@ -7,12 +7,18 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test:finance:integration": "node --test finance/accounts.integration.test.js",
+    "test:finance:rules": "node --test finance/monthRules.test.js",
+    "test:finance:rules:integration": "node --test finance/monthRules.integration.test.js",
+    "test:finance:e2e": "playwright test",
+    "test:finance:preservation": "node --test finance/preservation.test.js",
     "preview": "vite preview",
     "start": "node server.js"
   },
   "dependencies": {
     "chart.js": "^4.5.1",
     "express": "^4.21.2",
+    "mssql": "^12.8.4",
     "react": "^19.2.0",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^19.2.0",
@@ -20,6 +26,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.65.2",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

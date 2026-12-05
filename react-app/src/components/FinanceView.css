@@ -1,0 +1,313 @@
+.finance-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    min-width: 0;
+    font-size: 13px;
+}
+
+.finance-management {
+    gap: 6px;
+}
+
+.finance-directions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+}
+
+.finance-directions > .finance-section {
+    background: var(--panel);
+    padding: 8px;
+}
+
+.finance-section .finance-entry-table {
+    margin-top: 6px;
+}
+
+.finance-view .finance-entry-table table {
+    font-size: 12px;
+}
+
+.finance-pending-table {
+    margin-top: 0;
+}
+
+.finance-pending-table :is(th, td):nth-last-child(-n + 2) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.finance-pending-table td:nth-child(4) {
+    min-width: 12rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.finance-view .finance-entry-table :is(th, td) {
+    padding: 3px 4px;
+}
+
+.finance-entry-table th {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.finance-entry-table .text-action {
+    min-height: 28px;
+    padding: 2px 0;
+}
+
+.finance-entry-table .finance-description {
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.finance-entry-table .finance-account-name {
+    min-width: clamp(8rem, 12vw, 12rem);
+    max-width: 16rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.finance-month-parameters {
+    margin-top: 6px;
+    background: var(--panel);
+}
+
+.finance-card-evolution {
+    background: var(--panel);
+}
+
+.finance-card-chart {
+    position: relative;
+    height: 24rem;
+    min-width: 0;
+    margin-block: 8px;
+}
+
+.finance-description .text-action {
+    overflow-wrap: inherit;
+}
+
+.finance-entry-table .finance-amount {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.finance-management .finance-toolbar {
+    gap: 6px;
+}
+
+.finance-management .finance-period-controls {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+}
+
+.finance-month-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.finance-month-heading > .finance-totals {
+    flex: 1 1 0;
+}
+
+.finance-period-controls > .finance-new-period {
+    min-width: 34px;
+    padding-inline: 8px;
+    font-size: 17px;
+    text-align: center;
+}
+
+.finance-management .wallet-tab,
+.finance-management .finance-toolbar > .btn {
+    min-height: 34px;
+}
+
+.finance-settings {
+    padding-block: 0.75rem;
+    border-block: 1px solid var(--line);
+}
+
+.finance-settings .muted {
+    margin-top: 0;
+}
+
+.finance-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.finance-dialog {
+    box-sizing: border-box;
+    width: min(calc(100% - 24px), 760px);
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: 0 16px 56px rgb(31 41 51 / 15%);
+    overflow: hidden;
+}
+
+.finance-dialog::backdrop {
+    background: rgb(31 41 51 / 35%);
+}
+
+.finance-dialog-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.finance-dialog-header h2 {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+.finance-dialog-body {
+    min-height: 0;
+    padding: 1rem;
+    overflow: auto;
+}
+
+.finance-dialog-body:focus-visible {
+    outline-offset: -2px;
+}
+
+.finance-dialog-body > .table-wrapper {
+    margin: 0;
+}
+
+.finance-totals {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    min-width: 0;
+    padding-block: 2px;
+}
+
+.finance-total-card {
+    flex: 0 0 auto;
+    display: grid;
+    gap: 2px;
+    min-width: 105px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.finance-total-card strong {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+    .finance-directions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.finance-view table {
+    font-size: 13px;
+}
+
+.finance-view th,
+.finance-view td {
+    padding: 6px 8px;
+}
+
+.finance-toolbar,
+.finance-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.finance-toolbar h2,
+.finance-form h3 {
+    margin: 0;
+}
+
+.finance-toolbar .wallet-tabs {
+    margin: 0;
+}
+
+.finance-form,
+.finance-section {
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border, #dce3eb);
+    border-radius: 12px;
+}
+
+.finance-section summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.finance-section .table-wrapper {
+    margin-top: 0.75rem;
+}
+
+.finance-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+}
+
+.finance-fields label,
+.finance-toolbar label {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.875rem;
+}
+
+.finance-fields input,
+.finance-view select {
+    min-width: 0;
+    padding: 0.5rem;
+    border: 1px solid var(--border, #dce3eb);
+    border-radius: 6px;
+    font: inherit;
+    color: inherit;
+    background: inherit;
+}
+
+.finance-checkbox {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.finance-actions {
+    justify-content: flex-start;
+}
+
+.finance-note {
+    display: block;
+}
+
+.finance-feedback {
+    margin: 0;
+}

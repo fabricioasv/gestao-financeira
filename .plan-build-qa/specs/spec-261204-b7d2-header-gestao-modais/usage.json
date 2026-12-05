@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "spec": "spec-261204-b7d2-header-gestao-modais",
+  "unit": "USD por 1M tokens",
+  "packages": {
+    "1": {
+      "startedAt": "2026-12-05T02:07:54.472Z",
+      "startedAtSource": "contract-check",
+      "agent": "auto",
+      "agents": [
+        "auto"
+      ],
+      "endedAt": "2026-12-05T02:16:15.531Z",
+      "wallMs": 501059,
+      "activeMs": 41424,
+      "tokens": {
+        "input": 10359,
+        "output": 441,
+        "cacheCreation": 0,
+        "cacheRead": 142592,
+        "total": 153392
+      },
+      "source": "codex",
+      "pricePerMillionUsd": null,
+      "costUsd": null,
+      "costIncomplete": true,
+      "attempts": 2,
+      "score": 1,
+      "segments": [
+        {
+          "startedAt": "2026-12-05T02:07:54.472Z",
+          "endedAt": "2026-12-05T02:15:44.097Z",
+          "claimedIntervals": [
+            [
+              1796436474472,
+              1796436944097
+            ]
+          ],
+          "wallMs": 469625,
+          "activeMs": 41424,
+          "tokens": {
+            "input": 10359,
+            "output": 441,
+            "cacheCreation": 0,
+            "cacheRead": 142592,
+            "total": 153392
+          },
+          "tokenEvents": [
+            {
+              "timestamp": "2026-12-05T02:15:01.150Z",
+              "tokens": {
+                "input": 1388,
+                "output": 117,
+                "cacheCreation": 0,
+                "cacheRead": 19072,
+                "total": 20577
+              }
+            },
+            {
+              "timestamp": "2026-12-05T02:15:08.701Z",
+              "tokens": {
+                "input": 3201,
+                "output": 88,
+                "cacheCreation": 0,
+                "cacheRead": 20352,
+                "total": 23641
+              }
+            },
+            {
+              "timestamp": "2026-12-05T02:15:21.310Z",
+              "tokens": {
+                "input": 1840,
+                "output": 51,
+                "cacheCreation": 0,
+                "cacheRead": 23424,
+                "total": 25315
+              }
+            },
+            {
+              "timestamp": "2026-12-05T02:15:26.161Z",
+              "tokens": {
+                "input": 212,
+                "output": 56,
+                "cacheCreation": 0,
+                "cacheRead": 25216,
+                "total": 25484
+              }
+            },
+            {
+              "timestamp": "2026-12-05T02:15:33.671Z",
+              "tokens": {
+                "input": 3605,
+                "output": 33,
+                "cacheCreation": 0,
+                "cacheRead": 25472,
+                "total": 29110
+              }
+            },
+            {
+              "timestamp": "2026-12-05T02:15:42.574Z",
+              "tokens": {
+                "input": 113,
+                "output": 96,
+                "cacheCreation": 0,
+                "cacheRead": 29056,
+                "total": 29265
+              }
+            }
+          ],
+          "source": "codex",
+          "agent": "auto",
+          "pricingSource": "history",
+          "score": 1,
+          "pricePerMillionUsd": null,
+          "costUsd": null,
+          "costIncomplete": true
+        },
+        {
+          "startedAt": "2026-12-05T02:15:44.097Z",
+          "endedAt": "2026-12-05T02:16:15.531Z",
+          "claimedIntervals": [
+            [
+              1796436944097,
+              1796436975531
+            ]
+          ],
+          "wallMs": 31434,
+          "activeMs": null,
+          "tokens": null,
+          "tokenEvents": [],
+          "source": "unavailable",
+          "agent": "auto",
+          "pricingSource": "history",
+          "score": 1,
+          "pricePerMillionUsd": null,
+          "costUsd": null,
+          "costIncomplete": false
+        }
+      ]
+    }
+  },
+  "totals": {
+    "packages": 1,
+    "packagesWithoutTokens": 0,
+    "packagesWithoutPrice": 1,
+    "tokens": {
+      "input": 10359,
+      "output": 441,
+      "cacheCreation": 0,
+      "cacheRead": 142592,
+      "total": 153392
+    },
+    "activeMs": 41424,
+    "wallMs": 501059,
+    "spanMs": 501059,
+    "costUsd": null
+  },
+  "final": true,
+  "updatedAt": "2026-12-05T02:16:15.531Z"
+}

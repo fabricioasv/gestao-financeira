@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "spec": "spec-261205-c8a2-pendencias-contabeis",
+  "unit": "USD por 1M tokens",
+  "packages": {
+    "1": {
+      "startedAt": "2026-12-05T14:08:51.636Z",
+      "startedAtSource": "contract-check",
+      "agent": "auto",
+      "agents": [
+        "auto"
+      ],
+      "endedAt": "2026-12-05T14:18:17.118Z",
+      "wallMs": 565482,
+      "activeMs": 58181,
+      "tokens": {
+        "input": 14988,
+        "output": 449,
+        "cacheCreation": 0,
+        "cacheRead": 192640,
+        "total": 208077
+      },
+      "source": "codex",
+      "pricePerMillionUsd": null,
+      "costUsd": null,
+      "costIncomplete": true,
+      "attempts": 2,
+      "score": 1,
+      "segments": [
+        {
+          "startedAt": "2026-12-05T14:08:51.636Z",
+          "endedAt": "2026-12-05T14:13:37.665Z",
+          "claimedIntervals": [
+            [
+              1796479731636,
+              1796480017665
+            ]
+          ],
+          "wallMs": 286029,
+          "activeMs": 58181,
+          "tokens": {
+            "input": 14988,
+            "output": 449,
+            "cacheCreation": 0,
+            "cacheRead": 192640,
+            "total": 208077
+          },
+          "tokenEvents": [
+            {
+              "timestamp": "2026-12-05T14:12:34.518Z",
+              "tokens": {
+                "input": 1045,
+                "output": 32,
+                "cacheCreation": 0,
+                "cacheRead": 17280,
+                "total": 18357
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:12:41.261Z",
+              "tokens": {
+                "input": 1363,
+                "output": 141,
+                "cacheCreation": 0,
+                "cacheRead": 18304,
+                "total": 19808
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:12:53.966Z",
+              "tokens": {
+                "input": 4125,
+                "output": 51,
+                "cacheCreation": 0,
+                "cacheRead": 19584,
+                "total": 23760
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:13:01.003Z",
+              "tokens": {
+                "input": 5825,
+                "output": 33,
+                "cacheCreation": 0,
+                "cacheRead": 18048,
+                "total": 23906
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:13:07.935Z",
+              "tokens": {
+                "input": 284,
+                "output": 33,
+                "cacheCreation": 0,
+                "cacheRead": 23680,
+                "total": 23997
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:13:12.120Z",
+              "tokens": {
+                "input": 375,
+                "output": 39,
+                "cacheCreation": 0,
+                "cacheRead": 23680,
+                "total": 24094
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:13:19.018Z",
+              "tokens": {
+                "input": 431,
+                "output": 33,
+                "cacheCreation": 0,
+                "cacheRead": 23936,
+                "total": 24400
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:13:25.613Z",
+              "tokens": {
+                "input": 520,
+                "output": 54,
+                "cacheCreation": 0,
+                "cacheRead": 23936,
+                "total": 24510
+              }
+            },
+            {
+              "timestamp": "2026-12-05T14:13:32.699Z",
+              "tokens": {
+                "input": 1020,
+                "output": 33,
+                "cacheCreation": 0,
+                "cacheRead": 24192,
+                "total": 25245
+              }
+            }
+          ],
+          "source": "codex",
+          "agent": "auto",
+          "pricingSource": "history",
+          "score": 1,
+          "pricePerMillionUsd": null,
+          "costUsd": null,
+          "costIncomplete": true
+        },
+        {
+          "startedAt": "2026-12-05T14:13:37.665Z",
+          "endedAt": "2026-12-05T14:18:17.118Z",
+          "claimedIntervals": [
+            [
+              1796480017665,
+              1796480297118
+            ]
+          ],
+          "wallMs": 279453,
+          "activeMs": null,
+          "tokens": null,
+          "tokenEvents": [],
+          "source": "unavailable",
+          "agent": "auto",
+          "pricingSource": "history",
+          "score": 1,
+          "pricePerMillionUsd": null,
+          "costUsd": null,
+          "costIncomplete": false
+        }
+      ]
+    }
+  },
+  "totals": {
+    "packages": 1,
+    "packagesWithoutTokens": 0,
+    "packagesWithoutPrice": 1,
+    "tokens": {
+      "input": 14988,
+      "output": 449,
+      "cacheCreation": 0,
+      "cacheRead": 192640,
+      "total": 208077
+    },
+    "activeMs": 58181,
+    "wallMs": 565482,
+    "spanMs": 565482,
+    "costUsd": null
+  },
+  "final": true,
+  "updatedAt": "2026-12-05T14:18:17.118Z"
+}

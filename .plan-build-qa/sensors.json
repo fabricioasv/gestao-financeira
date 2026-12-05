@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "sensors": [
+    {
+      "name": "dotnet-build",
+      "on": [
+        "close"
+      ],
+      "runnerBucket": "medium",
+      "command": "dotnet build azure-functions/GestaoFinanceira.Functions/GestaoFinanceira.Functions.csproj",
+      "reason": "Projeto .NET detectado",
+      "source": "detected",
+      "enabled": true
+    },
+    {
+      "name": "dotnet-test",
+      "on": [
+        "close"
+      ],
+      "runnerBucket": "medium",
+      "command": "dotnet test azure-functions/GestaoFinanceira.Functions/GestaoFinanceira.Functions.csproj",
+      "reason": "Projeto .NET detectado",
+      "source": "detected",
+      "enabled": true
+    }
+  ]
+}

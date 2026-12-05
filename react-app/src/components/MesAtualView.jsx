@@ -301,7 +301,7 @@ export function MesAtualView({ data }) {
             {/* Gráficos */}
             <div style={{ 
                 display: 'grid', 
-                gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', 
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 400px), 1fr))',
                 gap: '2rem',
                 marginBottom: '2rem'
             }}>
