@@ -1,17 +1,18 @@
 import { useEffect, useId, useRef } from 'react';
 
-export function FinanceDialog({ title, trigger, onDismiss, children }) {
+export function FinanceDialog({ title, trigger, onDismiss, children, alert = false, descriptionId, initialFocus }) {
     const ref = useRef(null);
     const titleId = useId();
 
     useEffect(() => {
         const dialog = ref.current;
         dialog.showModal();
+        initialFocus?.current?.focus();
         return () => {
             dialog.close();
             trigger?.focus({ preventScroll: true });
         };
-    }, [trigger]);
+    }, [trigger, initialFocus]);
 
     function keepFocus(event) {
         if (event.key !== 'Tab') return;
@@ -26,13 +27,14 @@ export function FinanceDialog({ title, trigger, onDismiss, children }) {
     }
 
     return (
-        <dialog ref={ref} className="finance-dialog" aria-labelledby={titleId} onKeyDown={keepFocus} onCancel={(event) => {
+        <dialog ref={ref} className="finance-dialog" role={alert ? 'alertdialog' : undefined}
+            aria-labelledby={titleId} aria-describedby={descriptionId} onKeyDown={keepFocus} onCancel={(event) => {
             event.preventDefault();
             onDismiss();
         }}>
             <header className="finance-dialog-header">
                 <h2 id={titleId}>{title}</h2>
-                <button type="button" className="text-action" onClick={onDismiss}>Fechar</button>
+                {!alert && <button type="button" className="text-action" onClick={onDismiss}>Fechar</button>}
             </header>
             <div className="finance-dialog-body" tabIndex={0}>{children}</div>
         </dialog>

@@ -50,6 +50,7 @@ async function openIsolatedDatabase(t) {
 test('instala o catálogo e grava crédito e débito para a mesma conta', async (t) => {
     const transaction = await openIsolatedDatabase(t);
     await transaction.request().batch(schema);
+    await transaction.request().batch(readFileSync(new URL('./migrations/004-entry-deletion.sql', import.meta.url), 'utf8'));
     const app = express();
     app.use('/api/finance', financeApi(async () => transaction));
     const server = app.listen(0, '127.0.0.1');

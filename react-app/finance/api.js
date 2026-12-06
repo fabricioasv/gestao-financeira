@@ -80,7 +80,7 @@ export function financeApi(connectToDatabase = connect, readCards = loadBtgWorkb
             const result = await db.request().batch(`
                 SELECT period, bankBalance, adjustment FROM dbo.finance_month ORDER BY period DESC;
                 SELECT code, name, accountGroup, active FROM dbo.finance_account ORDER BY accountGroup, code;
-                SELECT ${columns}, sourceRow, sourceDirection FROM dbo.finance_entry ORDER BY id;
+                SELECT ${columns}, sourceRow, sourceDirection FROM dbo.finance_entry WHERE deletedAt IS NULL ORDER BY id;
                 IF OBJECT_ID('dbo.finance_month_rules', 'U') IS NOT NULL
                     EXEC('SELECT period, sourceJson, settingsJson FROM dbo.finance_month_rules');
             `);
@@ -166,7 +166,7 @@ export function financeApi(connectToDatabase = connect, readCards = loadBtgWorkb
             if (source) {
                 const { recordset: originals } = await request().input('origin', sql.Char(7), sourcePeriod).query(`
                     SELECT id, direction, sourceRow, sourceDirection, CONVERT(char(10), entryDate, 23) AS entryDate
-                    FROM dbo.finance_entry WHERE period = @origin ORDER BY id
+                    FROM dbo.finance_entry WHERE period = @origin AND deletedAt IS NULL ORDER BY id
                 `);
                 const planning = cloneMonthPlanning(JSON.parse(source.sourceJson ?? '{}') ?? {},
                     JSON.parse(source.settingsJson ?? '{}'), originals);
@@ -281,7 +281,7 @@ export function financeApi(connectToDatabase = connect, readCards = loadBtgWorkb
                     description = @description, planned = @planned, actual = @actual, includedInCard = @includedInCard,
                     installmentCurrent = CASE WHEN @updateInstallments = 1 THEN @installmentCurrent ELSE installmentCurrent END,
                     installmentTotal = CASE WHEN @updateInstallments = 1 THEN @installmentTotal ELSE installmentTotal END
-                ${output} WHERE id = @id AND period = @period AND revision = CONVERT(binary(8), @revision, 2)`);
+                ${output} WHERE id = @id AND period = @period AND deletedAt IS NULL AND revision = CONVERT(binary(8), @revision, 2)`);
         if (!result.recordset.length) return res.status(409).json({ message: 'O lançamento mudou. Recarregue a tela para editar a versão atual.' });
         res.status(id === null ? 201 : 200).json(result.recordset[0]);
     }
@@ -289,6 +289,32 @@ export function financeApi(connectToDatabase = connect, readCards = loadBtgWorkb
     const handleSave = (req, res, next) => save(req, res).catch(next);
     router.post('/entries', handleSave);
     router.put('/entries/:id', handleSave);
+    router.delete('/entries/:id', async (req, res, next) => {
+        if (!req.is('application/json')) return res.status(415).json({ message: 'Envie os dados em JSON.' });
+        const id = Number(req.params.id);
+        const { period, revision } = req.body ?? {};
+        if (!/^\d+$/.test(req.params.id) || !Number.isInteger(id) || id < 1 || id > 2147483647 ||
+            typeof period !== 'string' || !/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(period) ||
+            typeof revision !== 'string' || !/^[0-9A-F]{16}$/i.test(revision)) {
+            return res.status(400).json({ message: 'Confira o lançamento e a competência antes de excluir.' });
+        }
+        try {
+            const db = await pool();
+            const result = await db.request().input('id', sql.Int, id).input('period', sql.Char(7), period)
+                .input('revision', sql.VarChar(16), revision).query(`
+                    UPDATE dbo.finance_entry SET deletedAt = SYSUTCDATETIME()
+                    OUTPUT inserted.id
+                    WHERE id = @id AND period = @period AND deletedAt IS NULL
+                        AND revision = CONVERT(binary(8), @revision, 2)
+                `);
+            if (!result.recordset.length) {
+                return res.status(409).json({ message: 'O lançamento mudou ou já foi excluído. Recarregue a tela.' });
+            }
+            return res.json(result.recordset[0]);
+        } catch (error) {
+            return next(error);
+        }
+    });
     router.use((error, _req, res, next) => {
         if (res.headersSent) return next(error);
         if (error.number === 547) return res.status(400).json({ message: 'Competência ou conta incompatível com o lançamento.' });

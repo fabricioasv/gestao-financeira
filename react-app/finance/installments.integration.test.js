@@ -21,6 +21,7 @@ test('persiste, edita e consulta parcelas e mantém a descrição legada', async
     });
     await transaction.begin();
     await transaction.request().batch(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+    await transaction.request().batch(readFileSync(new URL('./migrations/004-entry-deletion.sql', import.meta.url), 'utf8'));
     await transaction.request().batch(`
         INSERT dbo.finance_month VALUES ('2026-11', 0, 0);
         INSERT dbo.finance_entry (period, direction, description, planned)

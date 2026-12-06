@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { isPreviousBalanceEntry } from '../../finance/monthRules.js';
 import { FinanceDialog } from './FinanceDialog.jsx';
-import { entryDraft, EntryForm, request, saveFinanceEntry } from './FinanceView.jsx';
+import { FinanceEntryActions } from './FinanceEntryActions.jsx';
+import { deleteFinanceEntry, entryDraft, EntryForm, request, saveFinanceEntry } from './FinanceView.jsx';
 import './FinanceView.css';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -73,6 +74,27 @@ export function FinancePendingView() {
         }
     }
 
+    function edit(entry, trigger) {
+        const original = data.entries.find((item) => item.id === entry.id);
+        const rules = data.months.find((month) => month.period === entry.period)?.rules;
+        setNotice('');
+        setEditor({ original, trigger, entry: entryDraft(entry, rules?.overrides?.[entry.id]) });
+    }
+
+    async function remove(entry) {
+        setError('');
+        setNotice('');
+        await deleteFinanceEntry(entry);
+        try {
+            setData(await request());
+            setNotice('Lançamento excluído.');
+            requestAnimationFrame(() => heading.current?.focus());
+        } catch (failure) {
+            setData(null);
+            setError(`Lançamento excluído. ${failure.message}`);
+        }
+    }
+
     return <section className="finance-view" aria-labelledby="finance-pending-title">
         <h2 id="finance-pending-title" ref={heading} tabIndex={-1}>Pendências</h2>
         {error && !editor && <p role="alert">{error}</p>}
@@ -84,21 +106,16 @@ export function FinancePendingView() {
             <table aria-label="Lançamentos sem conta contábil">
                 <thead><tr>
                     <th scope="col">Competência</th><th scope="col">Tipo</th><th scope="col">Data</th>
-                    <th scope="col">Descrição</th><th scope="col">Previsto</th><th scope="col">Realizado</th>
+                    <th scope="col">Descrição</th><th scope="col">Previsto</th><th scope="col">Realizado</th><th scope="col">Ações</th>
                 </tr></thead>
                 <tbody>{entries.map((entry) => <tr key={entry.id}>
                     <td><time dateTime={entry.period}>{dateLabel(entry.period)}</time></td>
                     <td>{entry.direction === 'debit' ? 'Débito' : 'Crédito'}</td>
                     <td>{entry.entryDate ? <time dateTime={entry.entryDate}>{dateLabel(entry.entryDate)}</time> : '—'}</td>
-                    <td><button type="button" className="text-action" aria-haspopup="dialog" aria-label={`Editar ${entry.description}`}
-                        disabled={saving} onClick={(event) => {
-                            const original = data.entries.find((item) => item.id === entry.id);
-                            const rules = data.months.find((month) => month.period === entry.period)?.rules;
-                            setNotice('');
-                            setEditor({ original, trigger: event.currentTarget, entry: entryDraft(entry, rules?.overrides?.[entry.id]) });
-                        }}>{entry.description}</button></td>
+                    <td>{entry.description}</td>
                     <td>{formatAmount(entry.planned, entry.direction)}</td>
                     <td>{formatAmount(entry.actual, entry.direction)}</td>
+                    <td><FinanceEntryActions entry={entry} onEdit={edit} onDelete={remove} disabled={saving} /></td>
                 </tr>)}</tbody>
             </table>
         </div>}

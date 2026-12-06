@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 const migrations = [
     { version: 1, script: new URL('./schema.sql', import.meta.url) },
     { version: 3, script: new URL('./migrations/003-card-categories.sql', import.meta.url) },
+    { version: 4, script: new URL('./migrations/004-entry-deletion.sql', import.meta.url) },
 ];
 
 export async function prepareFinanceDatabase(pool) {

@@ -30,13 +30,55 @@
     font-size: 12px;
 }
 
+.finance-entry-table .finance-entry-incomplete > td {
+    background-color: #fff1f0;
+}
+
+.finance-entry-table .finance-entry-incomplete:hover > td {
+    background-color: #ffe4e0;
+}
+
 .finance-pending-table {
     margin-top: 0;
 }
 
-.finance-pending-table :is(th, td):nth-last-child(-n + 2) {
+.finance-pending-table :is(th, td):nth-last-child(2),
+.finance-pending-table :is(th, td):nth-last-child(3) {
     text-align: right;
     font-variant-numeric: tabular-nums;
+}
+
+.finance-entry-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.finance-entry-actions .finance-dialog {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.finance-icon-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+.finance-icon-action.finance-delete-action {
+    color: #b42318;
+}
+
+.finance-delete-controls {
+    margin-top: 1rem;
+}
+
+.finance-delete-confirm {
+    background: #b42318;
+    border-color: #b42318;
+    color: #fff;
 }
 
 .finance-pending-table td:nth-child(4) {

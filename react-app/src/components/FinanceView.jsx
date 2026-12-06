@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FinanceAccountsView } from './FinanceAccountsView.jsx';
 import { FinanceDialog } from './FinanceDialog.jsx';
+import { FinanceEntryActions } from './FinanceEntryActions.jsx';
 import { FinanceMonthDialog } from './FinanceMonthDialog.jsx';
 import { FinanceCardCategoriesView } from './FinanceCardCategoriesView.jsx';
 import { describeInstallments } from '../../finance/installments.js';
@@ -94,6 +95,14 @@ export function saveFinanceEntry(fields, original, period) {
     });
 }
 
+export function deleteFinanceEntry({ id, period, revision }) {
+    return request(`/entries/${id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ period, revision }),
+    });
+}
+
 export function entryDraft(item, calculated) {
     const installment = describeInstallments(item.description, item.installmentCurrent, item.installmentTotal);
     return { ...item, calculated, accountCode: item.accountCode ?? '', entryDate: item.entryDate ?? '',
@@ -169,7 +178,7 @@ function EntryDescription({ entry }) {
     </>;
 }
 
-function EntryTable({ entries, accounts, headingId, onEdit, onAccount }) {
+function EntryTable({ entries, accounts, headingId, onCheck, onEdit, onDelete, onAccount }) {
     return <div className="table-wrapper finance-entry-table" role="group" aria-labelledby={headingId} tabIndex={0}>
         <table aria-labelledby={headingId}>
             <thead><tr>
@@ -179,10 +188,11 @@ function EntryTable({ entries, accounts, headingId, onEdit, onAccount }) {
                 <th scope="col">Desc.</th>
                 <th scope="col" className="finance-amount">Previsto</th>
                 <th scope="col" className="finance-amount">Realizado</th>
+                <th scope="col">Ações</th>
             </tr></thead>
             <tbody>{entries.length ? entries.map((entry) => {
                 const account = accounts.get(entry.accountCode);
-                return <tr key={entry.id}>
+                return <tr key={entry.id} className={!entry.entryDate || entry.actual == null ? 'finance-entry-incomplete' : undefined}>
                     <td aria-label={account ? undefined : 'A classificar'}>
                         {account ? (
                             <button type="button" className="text-action" aria-haspopup="dialog"
@@ -195,16 +205,12 @@ function EntryTable({ entries, accounts, headingId, onEdit, onAccount }) {
                     <td aria-label={entry.entryDate ? undefined : 'Sem data'}>
                         {entry.entryDate ? <time dateTime={entry.entryDate}>{displayDate(entry.entryDate)}</time> : '—'}
                     </td>
-                    <td className="finance-description">
-                        {onEdit ? <button type="button" className="text-action" aria-haspopup="dialog"
-                            onClick={(event) => onEdit(entry, event.currentTarget)} aria-label={`Editar ${entry.description}`}>
-                            <EntryDescription entry={entry} />
-                        </button> : <EntryDescription entry={entry} />}
-                    </td>
+                    <td className="finance-description"><EntryDescription entry={entry} /></td>
                     <td className="finance-amount">{money(signedAmount(entry.planned, entry.direction))}</td>
                     <td className="finance-amount">{money(signedAmount(entry.actual, entry.direction))}</td>
+                    <td><FinanceEntryActions entry={entry} onCheck={onCheck} onEdit={onEdit} onDelete={onDelete} /></td>
                 </tr>;
-            }) : <tr><td colSpan={6}>Nenhum lançamento nesta competência.</td></tr>}</tbody>
+            }) : <tr><td colSpan={7}>Nenhum lançamento nesta competência.</td></tr>}</tbody>
         </table>
     </div>;
 }
@@ -278,6 +284,7 @@ function TotalCard({ label, value }) {
 }
 
 export function FinanceView({ accountingConfig = false }) {
+    const periodSelect = useRef(null);
     const [data, setData] = useState(null);
     const [accountsTrigger, setAccountsTrigger] = useState(null);
     const [cardCategoriesTrigger, setCardCategoriesTrigger] = useState(null);
@@ -328,6 +335,20 @@ export function FinanceView({ accountingConfig = false }) {
             body: JSON.stringify(fields),
         });
         setData(await request());
+    }
+
+    async function remove(item) {
+        setError('');
+        setNotice('');
+        await deleteFinanceEntry(item);
+        try {
+            setData(await request());
+            setNotice('Lançamento excluído.');
+            requestAnimationFrame(() => periodSelect.current?.focus());
+        } catch (failure) {
+            setData(null);
+            setError(`Lançamento excluído. ${failure.message}`);
+        }
     }
 
     async function createMonth(fields) {
@@ -388,7 +409,7 @@ export function FinanceView({ accountingConfig = false }) {
     </section>;
     if (!data) return <p role={error ? 'alert' : 'status'}>{error || 'Carregando dados financeiros…'}</p>;
     const periodControls = <div className="finance-toolbar finance-period-controls">
-        <select aria-label="Competência" value={periodId ?? ''} disabled={!month || Boolean(entry) || saving} onChange={(event) => {
+        <select ref={periodSelect} aria-label="Competência" value={periodId ?? ''} disabled={!month || Boolean(entry) || saving} onChange={(event) => {
             setPeriod(event.target.value);
             setNotice('');
             setError('');
@@ -421,11 +442,18 @@ export function FinanceView({ accountingConfig = false }) {
     const creditPending = month.rules?.creditPending ?? credit.planned - credit.actual;
     const debitPending = month.rules?.debitPending ?? debit.actual - debit.planned;
     const projected = bankBalance + (month.rules?.previousBalance ?? 0) + creditPending - debitPending;
-    const edit = (item, trigger) => {
+    const edit = (item, trigger, markAsRealized = false) => {
         setNotice('');
         setError('');
         setEntryTrigger(trigger);
-        setEntry(entryDraft(item, month.rules?.overrides[item.id]));
+        const draft = entryDraft(item, month.rules?.overrides[item.id]);
+        if (markAsRealized) {
+            draft.entryDate = new Intl.DateTimeFormat('sv-SE', {
+                timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+            }).format(new Date());
+            draft.actual = draft.planned;
+        }
+        setEntry(draft);
     };
     const dismissEntry = () => {
         if (saving) return;
@@ -490,7 +518,8 @@ export function FinanceView({ accountingConfig = false }) {
                         <TotalCard label="Realizado" value={money(direction === 'credit' ? credit.actual : debit.actual)} />
                     </div>
                     <EntryTable entries={entries.filter((item) => item.direction === direction)} headingId={`entries-${direction}`}
-                        accounts={accounts} onAccount={setAccountHistory} onEdit={edit} />
+                        accounts={accounts} onAccount={setAccountHistory} onEdit={edit} onDelete={remove}
+                        onCheck={(item, trigger) => edit(item, trigger, true)} />
                 </section>
             ))}</div>
         )}

@@ -62,6 +62,14 @@ test('navega, cadastra contas e usa o catálogo em Gestão', async ({ page }) =>
             entries[44] = { ...entries[44], ...payload, planned: Number(payload.planned) };
             return route.fulfill({ json: { id: 45 } });
         }
+        if (path.startsWith('/api/finance/entries/') && request.method() === 'DELETE') {
+            const id = Number(path.split('/').at(-1));
+            const index = entries.findIndex((item) => item.id === id);
+            expect(payload).toEqual({ period: '2026-10', revision: '0000000000000001' });
+            expect(entries[index].description).toBe('Movimento debit');
+            entries.splice(index, 1);
+            return route.fulfill({ json: { id } });
+        }
         return route.abort();
     });
 
@@ -92,7 +100,7 @@ test('navega, cadastra contas e usa o catálogo em Gestão', async ({ page }) =>
                 await expect(main.getByRole('combobox', { name: 'Competência' })).toBeVisible();
                 await expect(main.getByRole('heading', { name: 'Gestão', exact: true })).toHaveCount(0);
                 await expect(main.getByRole('region', { name: 'Débitos', exact: true }).getByRole('columnheader'))
-                    .toHaveText(['Conta', 'Conta Desc.', 'Data', 'Desc.', 'Previsto', 'Realizado']);
+                    .toHaveText(['Conta', 'Conta Desc.', 'Data', 'Desc.', 'Previsto', 'Realizado', 'Ações']);
                 await expect(main.getByRole('row').filter({ hasText: 'Conta homônima' }).getByRole('cell').nth(1))
                     .toHaveText('Conta legada de despesas');
             }
@@ -128,7 +136,7 @@ test('navega, cadastra contas e usa o catálogo em Gestão', async ({ page }) =>
     expect(credit.x).toBe(16);
     expect(debit.x + debit.width).toBe(1424);
     for (const panel of [credits, debits]) {
-        await expect(panel.getByRole('columnheader')).toHaveText(['Conta', 'Conta Desc.', 'Data', 'Desc.', 'Previsto', 'Realizado']);
+        await expect(panel.getByRole('columnheader')).toHaveText(['Conta', 'Conta Desc.', 'Data', 'Desc.', 'Previsto', 'Realizado', 'Ações']);
         await expect(panel.getByRole('row').nth(1).getByRole('cell').first()).toHaveCSS('font-size', '12px');
         await expect(panel.getByRole('columnheader', { name: 'Realizado' })).toHaveCSS('text-align', 'right');
     }
@@ -144,18 +152,41 @@ test('navega, cadastra contas e usa o catálogo em Gestão', async ({ page }) =>
     await expect(credits.getByRole('cell', { name: 'Sem data' })).toHaveText('—');
     await expect(unclassified.getByRole('cell', { name: 'A classificar' })).toHaveText('—');
     await expect(unclassified.getByRole('cell').nth(1)).toHaveText('—');
-    await expect(unclassified.getByRole('button')).toHaveCount(1);
+    await expect(unclassified.getByRole('button')).toHaveCount(3);
+    await expect(unclassified).not.toHaveClass(/finance-entry-incomplete/);
+    await expect(credits.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Sem data', exact: true }) }))
+        .toHaveClass(/finance-entry-incomplete/);
+    const pendingDebit = debits.getByRole('row').filter({ hasText: 'Débito recente' });
+    await expect(pendingDebit).toHaveClass(/finance-entry-incomplete/);
+    await expect(pendingDebit.getByRole('cell').first()).toHaveCSS('background-color', 'rgb(255, 241, 240)');
+    const check = pendingDebit.getByRole('button', { name: 'Marcar como realizado: Débito recente' });
+    const pencil = pendingDebit.getByRole('button', { name: 'Editar Débito recente' });
+    expect((await check.boundingBox()).x).toBeLessThan((await pencil.boundingBox()).x);
+    const today = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    await check.click();
+    const checkDialog = main.getByRole('dialog', { name: 'Editar lançamento' });
+    await expect(checkDialog.getByLabel('Data', { exact: true })).toHaveValue(today);
+    await expect(checkDialog.getByLabel('Previsto (R$)')).toHaveValue('10');
+    await expect(checkDialog.getByLabel('Realizado (R$)')).toHaveValue('10');
+    await checkDialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(check).toBeFocused();
     const editDescription = unclassified.getByRole('button', { name: `Editar ${longDescription}` });
-    await expect(editDescription).toHaveText(longDescription);
+    const descriptionCell = unclassified.locator('.finance-description');
+    await expect(descriptionCell).toHaveText(longDescription);
+    await descriptionCell.click();
+    await expect(main.getByRole('dialog', { name: 'Editar lançamento' })).toHaveCount(0);
     await editDescription.press('Enter');
     const editor = main.getByRole('dialog', { name: 'Editar lançamento' });
     await expect(editor.getByLabel('Data', { exact: true })).toHaveValue('2026-11-01');
     await editor.getByLabel('Descrição').fill('Alteração cancelada');
     await editor.getByRole('button', { name: 'Cancelar' }).click();
     await expect(editDescription).toBeFocused();
-    await expect(editDescription).toHaveText(longDescription);
+    await expect(descriptionCell).toHaveText(longDescription);
     const legacy = credits.getByRole('button', { name: 'Editar Geladeira Pai. (2/10)' });
-    await expect(legacy).toContainText('2/10 · 8 restantes');
+    await expect(credits.getByRole('row').filter({ has: page.getByRole('button', { name: 'Editar Geladeira Pai. (2/10)' }) }))
+        .toContainText('2/10 · 8 restantes');
     await legacy.click();
     await expect(editor.getByLabel('Descrição')).toHaveValue('Geladeira Pai. (2/10)');
     await expect(editor.getByLabel('Parcela atual')).toHaveValue('2');
@@ -187,7 +218,7 @@ test('navega, cadastra contas e usa o catálogo em Gestão', async ({ page }) =>
     await expect(page.getByRole('combobox', { name: 'Competência' })).toHaveValue('2026-11');
     const competence = page.getByRole('combobox', { name: 'Competência' });
     await competence.selectOption('2026-10');
-    await expect(credits.getByRole('cell', { name: 'Nenhum lançamento nesta competência.' })).toHaveAttribute('colspan', '6');
+    await expect(credits.getByRole('cell', { name: 'Nenhum lançamento nesta competência.' })).toHaveAttribute('colspan', '7');
     await competence.selectOption('2026-11');
     await expect(main.locator('.finance-entry-table tbody tr')).toHaveCount(43);
 
@@ -286,7 +317,7 @@ test('navega, cadastra contas e usa o catálogo em Gestão', async ({ page }) =>
     await expect(editor.getByLabel('Descrição')).toHaveValue('Crédito editado');
     await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Editar Crédito editado' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Editar Crédito editado' })).toContainText('3/10 · 7 restantes');
+    await expect(credits.getByRole('row').filter({ hasText: 'Crédito editado' })).toContainText('3/10 · 7 restantes');
     await page.getByRole('button', { name: 'Editar Crédito editado' }).click();
     await expect(editor.getByLabel('Parcela atual')).toHaveValue('3');
     await expect(editor.getByLabel('Total de parcelas')).toHaveValue('10');
@@ -315,6 +346,18 @@ test('navega, cadastra contas e usa o catálogo em Gestão', async ({ page }) =>
     }
     await expect(debits.getByText('Fatura de outubro')).toBeVisible();
     await expect(totals.locator('.finance-total-card').filter({ hasText: 'Total disponível no mês' })).toContainText('70,00');
+    const trash = debits.getByRole('button', { name: 'Excluir Movimento debit' });
+    const confirm = page.getByRole('alertdialog', { name: 'Excluir lançamento' });
+    await trash.click();
+    await expect(confirm).toContainText('10/2026');
+    await expect(confirm.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(trash).toBeFocused();
+    await trash.click();
+    await confirm.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await expect(trash).toHaveCount(0);
+    await expect(totals.locator('.finance-total-card').filter({ hasText: 'Total disponível no mês' })).toContainText('100,00');
+    await expect(competence).toBeFocused();
 });
 
 test('lista as pendências contábeis de todas as competências', async ({ page }) => {
@@ -323,7 +366,7 @@ test('lista as pendências contábeis de todas as competências', async ({ page 
     const months = [{ period: newest, rules: { previousBalanceEntryId: 8, overrides: { 3: { planned: 30 } } } }, { period: oldest }];
     const accounts = [{ code: 'ATIVA', name: 'Conta ativa', accountGroup: 'Grupo', active: true },
         { code: 'LEGADA', name: 'Conta antiga', accountGroup: 'Grupo', active: false }];
-    const entries = [
+    let entries = [
         { id: 1, period: oldest, entryDate: '2026-10-31', description: 'Crédito antigo', direction: 'credit', planned: 10 },
         { id: 2, period: newest, entryDate: null, description: 'Sem data', direction: 'credit', actual: 15 },
         { id: 3, period: newest, entryDate: '2026-10-15', description: 'Débito da fatura', direction: 'debit',
@@ -359,9 +402,9 @@ test('lista as pendências contábeis de todas as competências', async ({ page 
     await pending.click();
     await expect(pending).toHaveAttribute('aria-current', 'page');
     const table = page.getByRole('table', { name: 'Lançamentos sem conta contábil' });
-    await expect(table.getByRole('columnheader')).toHaveText(['Competência', 'Tipo', 'Data', 'Descrição', 'Previsto', 'Realizado']);
+    await expect(table.getByRole('columnheader')).toHaveText(['Competência', 'Tipo', 'Data', 'Descrição', 'Previsto', 'Realizado', 'Ações']);
     const rows = await table.locator('tbody tr').evaluateAll((items) =>
-        items.map((row) => [...row.cells].map((cell) => cell.textContent)));
+        items.map((row) => [...row.cells].slice(0, -1).map((cell) => cell.textContent)));
     expect(rows).toEqual([
         ['11/2026', 'Crédito', '15/10/2026', 'Crédito mais novo', 'R$ 20,00', '—'],
         ['11/2026', 'Débito', '15/10/2026', 'Débito da fatura', '-R$ 30,00', '-R$ 10,00'],
@@ -391,6 +434,27 @@ test('lista as pendências contábeis de todas as competências', async ({ page 
     await expect(editor).toHaveCount(0);
     await expect(oldCredit).toHaveCount(0);
     await expect(page.getByRole('main').getByRole('status')).toHaveText('Lançamento salvo.');
+    let deletions = 0;
+    await page.route('**/api/finance/entries/2', (route) => {
+        expect(route.request().method()).toBe('DELETE');
+        expect(route.request().postDataJSON().period).toBe(newest);
+        if (++deletions === 1) return route.fulfill({ status: 409, json: { message: 'Conflito ao excluir.' } });
+        entries = entries.filter((entry) => entry.id !== 2);
+        return route.fulfill({ json: { id: 2 } });
+    });
+    const trash = table.getByRole('button', { name: 'Excluir Sem data' });
+    const confirmation = page.getByRole('alertdialog', { name: 'Excluir lançamento' });
+    await trash.click();
+    await confirmation.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(trash).toBeFocused();
+    expect(deletions).toBe(0);
+    await trash.click();
+    await confirmation.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await expect(confirmation.getByRole('alert')).toHaveText('Conflito ao excluir.');
+    await expect(trash).toHaveCount(1);
+    await confirmation.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await expect(trash).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Pendências' })).toBeFocused();
     await summary.click();
     state = 'empty';
     await pending.click();

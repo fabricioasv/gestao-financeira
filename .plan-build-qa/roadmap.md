@@ -31,6 +31,7 @@ Use estes valores:
 | spec-261205-6f2c-melhorias-gestao-cartoes | concluido | 4 | 2026-12-05 | [Quatro pacotes com Score 1](specs/spec-261205-6f2c-melhorias-gestao-cartoes/progress.md) | — |
 | spec-261205-9e41-competencias-categorias-cartoes | concluido | 4 | 2026-12-05 | [Quatro pacotes com Score 1](specs/spec-261205-9e41-competencias-categorias-cartoes/progress.md) | — |
 | spec-261205-c8a2-pendencias-contabeis | concluido | 1 | 2026-12-05 | [Aceite com Score 1](specs/spec-261205-c8a2-pendencias-contabeis/evaluations/package-1.md) | — |
+| spec-261205-d7b4-acoes-lancamentos | concluido | 1 | 2026-12-06 | [Aceite com Score 1](specs/spec-261205-d7b4-acoes-lancamentos/evaluations/package-1.md) | — |
 
 ## Decisoes De Roadmap
 

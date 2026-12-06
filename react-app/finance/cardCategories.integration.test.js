@@ -14,7 +14,7 @@ test('persiste a classificação BTG, aplica ajustes e evita duplicidade concorr
     await prepareFinanceDatabase(db);
     await prepareFinanceDatabase(db);
     const { recordset } = await db.request().query('SELECT version FROM dbo.finance_schema_migration ORDER BY version');
-    assert.deepEqual(recordset.map(({ version }) => version), [1, 3]);
+    assert.deepEqual(recordset.map(({ version }) => version), [1, 3, 4]);
 
     const source = {
         classifications: [{ merchant: 'Loja Ágil', group: 'Compras' }],

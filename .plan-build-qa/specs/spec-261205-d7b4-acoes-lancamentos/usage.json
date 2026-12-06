@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "spec": "spec-261205-d7b4-acoes-lancamentos",
+  "unit": "USD por 1M tokens",
+  "packages": {
+    "1": {
+      "startedAt": "2026-12-05T15:31:21.465Z",
+      "startedAtSource": "contract-check",
+      "agent": "auto",
+      "agents": [
+        "auto"
+      ],
+      "endedAt": "2026-12-06T10:43:47.708Z",
+      "wallMs": 69146243,
+      "activeMs": 83376,
+      "tokens": {
+        "input": 32326,
+        "output": 1580,
+        "cacheCreation": 0,
+        "cacheRead": 367872,
+        "total": 401778
+      },
+      "source": "codex",
+      "pricePerMillionUsd": null,
+      "costUsd": null,
+      "costIncomplete": true,
+      "attempts": 2,
+      "score": 1,
+      "segments": [
+        {
+          "startedAt": "2026-12-05T15:31:21.465Z",
+          "endedAt": "2026-12-06T10:41:41.015Z",
+          "claimedIntervals": [
+            [
+              1796484681465,
+              1796553701015
+            ]
+          ],
+          "wallMs": 69019550,
+          "activeMs": 83376,
+          "tokens": {
+            "input": 32326,
+            "output": 1580,
+            "cacheCreation": 0,
+            "cacheRead": 367872,
+            "total": 401778
+          },
+          "tokenEvents": [
+            {
+              "timestamp": "2026-12-06T10:40:15.969Z",
+              "tokens": {
+                "input": 18410,
+                "output": 142,
+                "cacheCreation": 0,
+                "cacheRead": 0,
+                "total": 18552
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:40:23.506Z",
+              "tokens": {
+                "input": 3546,
+                "output": 184,
+                "cacheCreation": 0,
+                "cacheRead": 18304,
+                "total": 22034
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:40:29.128Z",
+              "tokens": {
+                "input": 3872,
+                "output": 138,
+                "cacheCreation": 0,
+                "cacheRead": 21632,
+                "total": 25642
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:40:34.481Z",
+              "tokens": {
+                "input": 365,
+                "output": 70,
+                "cacheCreation": 0,
+                "cacheRead": 25472,
+                "total": 25907
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:40:46.751Z",
+              "tokens": {
+                "input": 261,
+                "output": 484,
+                "cacheCreation": 0,
+                "cacheRead": 25728,
+                "total": 26473
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:40:56.125Z",
+              "tokens": {
+                "input": 775,
+                "output": 21,
+                "cacheCreation": 0,
+                "cacheRead": 25728,
+                "total": 26524
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:40:58.624Z",
+              "tokens": {
+                "input": 141,
+                "output": 49,
+                "cacheCreation": 0,
+                "cacheRead": 26496,
+                "total": 26686
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:02.019Z",
+              "tokens": {
+                "input": 202,
+                "output": 58,
+                "cacheCreation": 0,
+                "cacheRead": 26496,
+                "total": 26756
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:05.271Z",
+              "tokens": {
+                "input": 401,
+                "output": 50,
+                "cacheCreation": 0,
+                "cacheRead": 26496,
+                "total": 26947
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:08.196Z",
+              "tokens": {
+                "input": 926,
+                "output": 52,
+                "cacheCreation": 0,
+                "cacheRead": 26752,
+                "total": 27730
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:12.177Z",
+              "tokens": {
+                "input": 298,
+                "output": 21,
+                "cacheCreation": 0,
+                "cacheRead": 27520,
+                "total": 27839
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:16.681Z",
+              "tokens": {
+                "input": 177,
+                "output": 94,
+                "cacheCreation": 0,
+                "cacheRead": 27776,
+                "total": 28047
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:23.911Z",
+              "tokens": {
+                "input": 2624,
+                "output": 39,
+                "cacheCreation": 0,
+                "cacheRead": 28032,
+                "total": 30695
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:32.479Z",
+              "tokens": {
+                "input": 162,
+                "output": 139,
+                "cacheCreation": 0,
+                "cacheRead": 30592,
+                "total": 30893
+              }
+            },
+            {
+              "timestamp": "2026-12-06T10:41:39.345Z",
+              "tokens": {
+                "input": 166,
+                "output": 39,
+                "cacheCreation": 0,
+                "cacheRead": 30848,
+                "total": 31053
+              }
+            }
+          ],
+          "source": "codex",
+          "agent": "auto",
+          "pricingSource": "history",
+          "score": 0,
+          "pricePerMillionUsd": null,
+          "costUsd": null,
+          "costIncomplete": true
+        },
+        {
+          "startedAt": "2026-12-06T10:41:41.015Z",
+          "endedAt": "2026-12-06T10:43:47.708Z",
+          "claimedIntervals": [
+            [
+              1796553701015,
+              1796553827708
+            ]
+          ],
+          "wallMs": 126693,
+          "activeMs": null,
+          "tokens": null,
+          "tokenEvents": [],
+          "source": "unavailable",
+          "agent": "auto",
+          "pricingSource": "history",
+          "score": 1,
+          "pricePerMillionUsd": null,
+          "costUsd": null,
+          "costIncomplete": false
+        }
+      ]
+    }
+  },
+  "totals": {
+    "packages": 1,
+    "packagesWithoutTokens": 0,
+    "packagesWithoutPrice": 1,
+    "tokens": {
+      "input": 32326,
+      "output": 1580,
+      "cacheCreation": 0,
+      "cacheRead": 367872,
+      "total": 401778
+    },
+    "activeMs": 83376,
+    "wallMs": 69146243,
+    "spanMs": 69146243,
+    "costUsd": null
+  },
+  "final": true,
+  "updatedAt": "2026-12-06T10:43:47.708Z"
+}

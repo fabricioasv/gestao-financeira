@@ -57,6 +57,7 @@ test('migra esquema legado, persiste parâmetros e reimporta referências sem du
     assert.equal(check.recordset[0].financeMonth, null, 'O teste precisa começar em banco descartável vazio.');
     const schema = readFileSync(new URL('./schema.sql', import.meta.url), 'utf8');
     await db.request().batch(schema.split("IF OBJECT_ID('dbo.finance_month_rules'")[0]);
+    await db.request().batch(readFileSync(new URL('./migrations/004-entry-deletion.sql', import.meta.url), 'utf8'));
     await db.request().query("INSERT INTO dbo.finance_month VALUES ('2026-11', 200, 0)");
     const app = express();
     app.use('/api/finance', financeApi(async () => db));
@@ -111,13 +112,15 @@ test('migra esquema legado, persiste parâmetros e reimporta referências sem du
     assert.equal((await create('2027-04', '2026-01')).status, 404);
     const concurrent = await Promise.all([create('2027-04'), create('2027-04')]);
     assert.deepEqual(concurrent.map(({ status }) => status).sort(), [201, 409]);
+    assert.equal((await get()).months.find((month) => month.period === '2027-04').rules.available, 0);
     assert.equal((await create('2027-03', period)).status, 201);
     const cloned = await get();
     const zero = cloned.months.find((month) => month.period === '2027-04');
     assert.equal(zero.rulesEditable, true);
-    assert.equal(zero.rules.available, 0);
     assert.equal(cloned.entries.filter((entry) => entry.period === zero.period).length, 0);
     const copy = cloned.months.find((month) => month.period === '2027-03');
+    assert.equal(zero.bankBalance, 0);
+    assert.equal(zero.rules.available, copy.rules.available);
     const copies = cloned.entries.filter((entry) => entry.period === copy.period);
     assert.equal(copies.length, sourceBefore.length);
     assert.equal(copy.bankBalance, 0);
