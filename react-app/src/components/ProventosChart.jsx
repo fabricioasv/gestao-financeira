@@ -16,7 +16,7 @@ ChartJS.register(BarElement, CategoryScale, LinearScale, Legend, Tooltip, Title)
 
 const referenceMonths = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-function ProventosChart({ years = [], months = [], valuesByYear = {}, received, totals, nextYear }) {
+function ProventosChart({ years = [], months = [], valuesByYear = {}, received, totals, nextYear, nextYearProjection = null }) {
     const [selectedYear, setSelectedYear] = useState(() =>
         years.length ? String(years[years.length - 1]) : 'agrupado',
     );
@@ -30,8 +30,9 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, received, 
     const data = useMemo(() => {
         const isGrouped = selectedYear === 'agrupado';
         if (isGrouped) {
-            const displayYears = [...new Set([...years.map(Number), ...(totals?.keys() ?? [])])]
-                .sort((a, b) => a - b);
+            const chartYears = new Set([...years.map(Number), ...(totals?.keys() ?? [])]);
+            if (nextYearProjection !== null) chartYears.add(nextYear);
+            const displayYears = [...chartYears].sort((a, b) => a - b);
             const annualTotals = displayYears.map((year) => valuesByYear[year]
                 ? valuesByYear[year].reduce((sum, value) => sum + (value ?? 0), 0)
                 : totals?.get(year)?.received || null);
@@ -41,27 +42,32 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, received, 
                     data: annualTotals,
                     backgroundColor: '#2563eb',
                     borderRadius: 6,
-                    stack: 'stack1',
+                    stack: 'proventos',
                 },
             ];
 
-            const upcoming = displayYears.map((year) => year === nextYear ? null : totals?.get(year)?.upcoming || null);
-            if (upcoming.some((value) => value !== null)) {
-                datasets.push({
-                    label: 'A receber e Radar',
-                    data: upcoming,
-                    backgroundColor: '#0f766e',
-                    borderRadius: 6,
-                    stack: 'stack1',
-                });
+            for (const { category, label, color, nextColor } of [
+                { category: 'upcoming', label: 'A receber', color: '#0f766e', nextColor: '#2dd4bf' },
+                { category: 'radar', label: 'Radar', color: '#b45309', nextColor: '#f59e0b' },
+            ]) {
+                const values = displayYears.map((year) => totals?.get(year)?.[category] || null);
+                if (values.some((value) => value !== null)) {
+                    datasets.push({
+                        label,
+                        data: values,
+                        backgroundColor: displayYears.map((year) => year === nextYear ? nextColor : color),
+                        borderRadius: 6,
+                        stack: 'proventos',
+                    });
+                }
             }
-            if (totals?.get(nextYear)?.upcoming) {
+            if (nextYearProjection !== null) {
                 datasets.push({
-                    label: `A receber e Radar · ${nextYear}`,
-                    data: displayYears.map((year) => year === nextYear ? totals.get(year).upcoming : null),
+                    label: `Renda-Projetiva · ${nextYear}`,
+                    data: displayYears.map((year) => year === nextYear ? nextYearProjection : null),
                     backgroundColor: '#7c3aed',
                     borderRadius: 6,
-                    stack: 'stack1',
+                    stack: 'renda-projetiva',
                 });
             }
 
@@ -83,7 +89,7 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, received, 
                 },
             ],
         };
-    }, [months, selectedYear, valuesByYear, years, totals, nextYear]);
+    }, [months, selectedYear, valuesByYear, years, totals, nextYear, nextYearProjection]);
 
     if (!months.length && selectedYear !== 'agrupado') {
         return (
@@ -103,6 +109,7 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, received, 
     const options = {
         responsive: true,
         maintainAspectRatio: false,
+        datasets: { bar: { skipNull: true } },
         onClick: (_event, elements) => {
             const point = elements[0];
             if (!point) return;
@@ -124,8 +131,10 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, received, 
                 callbacks: {
                     label: (ctx) => `${ctx.dataset.label}: ${formatNumber(ctx.parsed.y ?? 0)}`,
                     footer: (items) => {
-                        const total = items.reduce((sum, item) => sum + (item.parsed.y ?? 0), 0);
-                        return `Total: ${formatNumber(total)}`;
+                        const payments = items.filter((item) => item.dataset.stack !== 'renda-projetiva');
+                        if (payments.length === 0) return '';
+                        const total = payments.reduce((sum, item) => sum + (item.parsed.y ?? 0), 0);
+                        return `Total de proventos: ${formatNumber(total)}`;
                     },
                 },
             },

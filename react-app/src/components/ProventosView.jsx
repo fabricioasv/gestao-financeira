@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchProventosAReceber, fetchProventosRadar, fetchProventosRecebidos } from '../services/api.js';
-import { summarizeProventos } from '../utils/proventos.js';
+import { findAnnualProjection, summarizeProventos } from '../utils/proventos.js';
 import { DividendCalendar } from './DividendCalendar.jsx';
 import { ProventosChart } from './ProventosChart.jsx';
 import { RendaProjetivaView } from './RendaProjetivaView.jsx';
@@ -39,11 +39,15 @@ export function ProventosView({ proventos, rendaProjetiva, stocks }) {
     const totals = useMemo(() => forecast && !forecast.error ? summarizeProventos(forecast) : null, [forecast]);
     const nextYear = Number(yearFormat.format(new Date())) + 1;
     const nextYearTotals = totals?.get(nextYear);
-    const expectedIncome = totals ? (nextYearTotals?.received ?? 0) + (nextYearTotals?.upcoming ?? 0) : null;
+    const expectedIncome = totals
+        ? (nextYearTotals?.received ?? 0) + (nextYearTotals?.upcoming ?? 0) + (nextYearTotals?.radar ?? 0)
+        : null;
+    const nextYearProjection = findAnnualProjection(rendaProjetiva, nextYear);
 
     return (
         <>
-            <ProventosChart {...proventos} received={received} totals={totals} nextYear={nextYear} />
+            <ProventosChart {...proventos} received={received} totals={totals}
+                nextYear={nextYear} nextYearProjection={nextYearProjection} />
             <DividendCalendar rows={stocks} />
             <RendaProjetivaView data={rendaProjetiva} acoesCarteira={stocks}
                 projectionYear={nextYear} expectedIncome={expectedIncome} projectionError={forecast?.error} />
