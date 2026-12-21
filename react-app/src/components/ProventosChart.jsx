@@ -10,13 +10,22 @@ import {
 import { Bar } from 'react-chartjs-2';
 import { useMemo, useState } from 'react';
 import { formatNumber } from '../utils/formatting.js';
+import { ProventosRecebidos } from './ProventosRecebidos.jsx';
 
 ChartJS.register(BarElement, CategoryScale, LinearScale, Legend, Tooltip, Title);
+
+const referenceMonths = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnualEsperada = null }) {
     const [selectedYear, setSelectedYear] = useState(() =>
         years.length ? String(years[years.length - 1]) : 'agrupado',
     );
+    const [selectedMonth, setSelectedMonth] = useState('');
+
+    function selectYear(year) {
+        setSelectedYear(year);
+        setSelectedMonth('');
+    }
 
     // Ano corrente para plotar a renda anual esperada
     const currentYear = new Date().getFullYear();
@@ -99,6 +108,16 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
     const options = {
         responsive: true,
         maintainAspectRatio: false,
+        onClick: (_event, elements) => {
+            const point = elements.find((element) => element.datasetIndex === 0);
+            if (!point) return;
+            if (isGrouped) {
+                selectYear(String(years[point.index]));
+            } else {
+                const month = referenceMonths.indexOf(months[point.index]?.toLowerCase()) + 1;
+                if (month) setSelectedMonth(String(month));
+            }
+        },
         interaction: {
             mode: 'index',
             intersect: false,
@@ -133,7 +152,7 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
                     : {},
                 title: {
                     display: true,
-                    text: 'Ano',
+                    text: isGrouped ? 'Ano' : 'Mês',
                     color: '#0f172a',
                     font: { weight: '700' },
                 },
@@ -142,30 +161,39 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
     };
 
     return (
-        <div className="panel chart-panel">
-            <div className="panel-header">
-                <div>
-                    <p className="eyebrow">Investimentos</p>
-                    <h3>Proventos</h3>
-                    <p className="muted small">Gráfico por ano (aba Proventos).</p>
+        <>
+            <div className="panel chart-panel">
+                <div className="panel-header">
+                    <div>
+                        <p className="eyebrow">Investimentos</p>
+                        <h3>Proventos</h3>
+                        <p className="muted small">Gráfico por ano (aba Proventos).</p>
+                    </div>
+                    <select
+                        className="select"
+                        aria-label="Ano dos proventos"
+                        value={selectedYear ?? ''}
+                        onChange={(e) => selectYear(e.target.value)}
+                    >
+                        <option value="agrupado">Agrupado</option>
+                        {years.map((year) => (
+                            <option key={year} value={String(year)}>
+                                {year}
+                            </option>
+                        ))}
+                    </select>
                 </div>
-                <select
-                    className="select"
-                    value={selectedYear ?? ''}
-                    onChange={(e) => setSelectedYear(e.target.value)}
-                >
-                    <option value="agrupado">Agrupado</option>
-                    {years.map((year) => (
-                        <option key={year} value={String(year)}>
-                            {year}
-                        </option>
-                    ))}
-                </select>
+                <div className="chart-wrapper">
+                    <Bar data={data} options={options} />
+                </div>
             </div>
-            <div className="chart-wrapper">
-                <Bar data={data} options={options} />
-            </div>
-        </div>
+            <ProventosRecebidos
+                year={isGrouped ? '' : selectedYear}
+                month={selectedMonth}
+                monthLabels={referenceMonths}
+                onMonthChange={setSelectedMonth}
+            />
+        </>
     );
 }
 

@@ -10,10 +10,10 @@ const BCB_CDI_URL = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?fo
  * @param {string} sheetName - Nome da aba (ex: 'consolidado', 'proventos')
  * @returns {Promise<any>} Dados da aba em formato JSON
  */
-export async function fetchSheet(sheetName) {
+export async function fetchSheet(sheetName, options) {
     const url = `${API_BASE_URL}/sheets/${sheetName}`;
     
-    const response = await fetch(url);
+    const response = await fetch(url, options);
     
     if (!response.ok) {
         throw new Error(`Erro ao buscar ${sheetName}: HTTP ${response.status}`);
@@ -82,7 +82,7 @@ export const fetchCartaoDetalhe = () => fetchSheet('cartao-detalhe');
 export const fetchCartaoForecast = () => fetchSheet('cartao-forecast');
 export const fetchAcoesCarteira = () => fetchSheet('acoes-carteira');
 export const fetchRendaProjetiva = () => fetchSheet('renda-projetiva');
-export const fetchProventosRecebidos = () => fetchSheet('proventos-recebidos');
+export const fetchProventosRecebidos = (options) => fetchSheet('proventos-recebidos', options);
 export const fetchProventosAReceber = () => fetchSheet('proventos-a-receber');
 export const fetchNetoInvest = () => fetchSheet('neto-invest');
 export const fetchFollowUp = () => fetchSheet('follow-up');

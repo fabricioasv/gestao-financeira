@@ -281,5 +281,5 @@ function parseWorkbook(buffer) {
     }
 }
 
-export { parseWorkbook };
+export { parseExcelDate, parseWorkbook };
 
