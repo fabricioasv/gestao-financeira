@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Line } from 'react-chartjs-2';
+import { formatNumber } from '../utils/formatting.js';
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -57,7 +58,7 @@ function getRowValue(row, names) {
  * @param {Object} props
  * @param {Array} props.data - Dados da renda projetiva
  */
-export function RendaProjetivaView({ data, acoesCarteira = [] }) {
+export function RendaProjetivaView({ data, acoesCarteira = [], projectionYear, expectedIncome = null, projectionError }) {
     const { acoes, consolidado, evolucao } = useMemo(() => {
         if (!data || data.length === 0) {
             return { acoes: [], consolidado: null, evolucao: [] };
@@ -113,38 +114,28 @@ export function RendaProjetivaView({ data, acoesCarteira = [] }) {
         );
     }, [acoesCarteira]);
 
-    if (!data || data.length === 0) {
-        return (
-            <div className="panel">
-                <div className="panel-header">
-                    <div>
-                        <p className="eyebrow">Renda Projetiva</p>
-                        <h3>Projeção de Proventos</h3>
-                        <p className="muted small">Renda esperada com base nas ações em carteira</p>
-                    </div>
-                </div>
-                <div style={{ padding: '2rem', textAlign: 'center' }}>
-                    <p className="muted">Não há dados de renda projetiva disponíveis.</p>
-                </div>
-            </div>
-        );
-    }
+    const patrimonio = parseDecimalValue(consolidado?.['Patrimônio']?.['Renda anual esperada']);
+    const hasProjection = expectedIncome !== null;
 
     return (
         <div className="panel">
             <div className="panel-header">
                 <div>
                     <p className="eyebrow">Renda Projetiva</p>
-                    <h3>Projeção de Proventos</h3>
-                    <p className="muted small">Renda esperada com base nas ações em carteira</p>
+                    <h3>Projeção de Proventos para {projectionYear}</h3>
                 </div>
                 <span className="pill">{acoes.length} ações</span>
             </div>
 
-            {consolidado && Object.keys(consolidado).length > 0 && (
+            {!hasProjection && (
+                <p role={projectionError ? 'alert' : 'status'}>
+                    {projectionError ? 'Não foi possível carregar a projeção de proventos.' : 'Carregando projeção de proventos…'}
+                </p>
+            )}
+            {(hasProjection || patrimonio > 0) && (
                 <div style={{ padding: '1.5rem', borderBottom: '1px solid #1e293b' }}>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
-                        {consolidado['Renda anual esperada'] && (
+                        {hasProjection && (
                             <div
                                     style={{
                                         padding: '1.25rem',
@@ -156,19 +147,16 @@ export function RendaProjetivaView({ data, acoesCarteira = [] }) {
                                     }}
                                 >
                                     <p className="eyebrow" style={{ marginBottom: '0.5rem', color: '#6ee7b7' }}>
-                                        Renda Anual Esperada
+                                        Renda anual esperada em {projectionYear}
                                     </p>
                                     <p style={{ fontSize: '1.75rem', fontWeight: '700', color: '#10b981', marginBottom: '0.25rem', letterSpacing: '-0.02em' }}>
                                         R${' '}
-                                        {parseFloat(consolidado['Renda anual esperada']['Renda anual esperada'] || 0).toLocaleString('pt-BR', {
-                                            minimumFractionDigits: 2,
-                                            maximumFractionDigits: 2,
-                                        })}
+                                        {formatNumber(expectedIncome)}
                                 </p>
                             </div>
                         )}
 
-                        {consolidado['Renda média mensal'] && (
+                        {hasProjection && (
                             <div
                                 style={{
                                     padding: '1.25rem',
@@ -184,15 +172,12 @@ export function RendaProjetivaView({ data, acoesCarteira = [] }) {
                                 </p>
                                 <p style={{ fontSize: '1.75rem', fontWeight: '700', color: '#3b82f6', marginBottom: '0.25rem', letterSpacing: '-0.02em' }}>
                                     R${' '}
-                                    {parseFloat(consolidado['Renda média mensal']['Renda anual esperada'] || 0).toLocaleString('pt-BR', {
-                                        minimumFractionDigits: 2,
-                                        maximumFractionDigits: 2,
-                                    })}
+                                    {formatNumber(expectedIncome / 12)}
                                 </p>
                             </div>
                         )}
 
-                        {consolidado['Patrimônio'] && (
+                        {patrimonio > 0 && (
                             <div
                                 style={{
                                     padding: '1.25rem',
@@ -208,15 +193,12 @@ export function RendaProjetivaView({ data, acoesCarteira = [] }) {
                                 </p>
                                 <p style={{ fontSize: '1.75rem', fontWeight: '700', color: '#f59e0b', marginBottom: '0.25rem', letterSpacing: '-0.02em' }}>
                                     R${' '}
-                                    {parseFloat(consolidado['Patrimônio']['Renda anual esperada'] || 0).toLocaleString('pt-BR', {
-                                        minimumFractionDigits: 2,
-                                        maximumFractionDigits: 2,
-                                    })}
+                                    {formatNumber(patrimonio)}
                                 </p>
                             </div>
                         )}
 
-                        {consolidado['Dividend Yield esperado'] && (
+                        {hasProjection && patrimonio > 0 && (
                             <div
                                 style={{
                                     padding: '1.25rem',
@@ -231,7 +213,9 @@ export function RendaProjetivaView({ data, acoesCarteira = [] }) {
                                     Dividend Yield Esperado
                                 </p>
                                 <p style={{ fontSize: '1.75rem', fontWeight: '700', color: '#a855f7', marginBottom: '0.25rem', letterSpacing: '-0.02em' }}>
-                                    {formatPercentValue(consolidado['Dividend Yield esperado']['Renda anual esperada'])}
+                                    {(expectedIncome / patrimonio).toLocaleString('pt-BR', {
+                                        style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2,
+                                    })}
                                 </p>
                             </div>
                         )}

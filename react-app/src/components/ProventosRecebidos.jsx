@@ -1,40 +1,26 @@
-import { useEffect, useState } from 'react';
-import { fetchProventosRecebidos } from '../services/api.js';
+import { useMemo } from 'react';
 import { formatNumber } from '../utils/formatting.js';
 import { parseExcelDate } from '../utils/parsing.js';
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' });
 const valueFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 8 });
 
-function ProventosRecebidos({ year, month, monthLabels, onMonthChange }) {
-    const [rows, setRows] = useState(null);
-    const [error, setError] = useState('');
-
-    useEffect(() => {
-        const controller = new AbortController();
-        fetchProventosRecebidos({ signal: controller.signal })
-            .then((data) => {
-                if (!Array.isArray(data)) throw new Error('Resposta inválida');
-                setRows(data.flatMap((row, index) => {
-                    const ticker = String(row?.Ticker ?? '').trim();
-                    const date = parseExcelDate(row?.Pagamento);
-                    if (!ticker || !date) return [];
-                    return [{
-                        index,
-                        ticker,
-                        date,
-                        year: Number(row.Referencia) || date.getUTCFullYear(),
-                        month: Number(row['Mês']) || date.getUTCMonth() + 1,
-                        value: row.Valor,
-                        total: row['Valor Total'],
-                    }];
-                }).sort((a, b) => b.date - a.date || a.ticker.localeCompare(b.ticker)));
-            })
-            .catch((err) => {
-                if (!controller.signal.aborted) setError(err.message);
-            });
-        return () => controller.abort();
-    }, []);
+function ProventosRecebidos({ received, year, month, monthLabels, onMonthChange }) {
+    const rows = useMemo(() => received?.rows?.flatMap((row, index) => {
+        const ticker = String(row?.Ticker ?? '').trim();
+        const date = parseExcelDate(row?.Pagamento);
+        if (!ticker || !date) return [];
+        return [{
+            index,
+            ticker,
+            date,
+            year: Number(row.Referencia) || date.getUTCFullYear(),
+            month: Number(row['Mês']) || date.getUTCMonth() + 1,
+            value: row.Valor,
+            total: row['Valor Total'],
+        }];
+    }).sort((a, b) => b.date - a.date || a.ticker.localeCompare(b.ticker)), [received]);
+    const error = received?.error;
 
     const payments = rows?.filter((row) => row.year === Number(year) && (!month || row.month === Number(month)));
     let status;

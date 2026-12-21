@@ -16,7 +16,7 @@ ChartJS.register(BarElement, CategoryScale, LinearScale, Legend, Tooltip, Title)
 
 const referenceMonths = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnualEsperada = null }) {
+function ProventosChart({ years = [], months = [], valuesByYear = {}, received, totals, nextYear }) {
     const [selectedYear, setSelectedYear] = useState(() =>
         years.length ? String(years[years.length - 1]) : 'agrupado',
     );
@@ -27,20 +27,17 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
         setSelectedMonth('');
     }
 
-    // Ano corrente para plotar a renda anual esperada
-    const currentYear = new Date().getFullYear();
-
     const data = useMemo(() => {
         const isGrouped = selectedYear === 'agrupado';
         if (isGrouped) {
-            const annualTotals = years.map((year) =>
-                (valuesByYear[year] || []).reduce((sum, val) => sum + (val ?? 0), 0),
-            );
-
-            // Dataset de proventos recebidos
+            const displayYears = [...new Set([...years.map(Number), ...(totals?.keys() ?? [])])]
+                .sort((a, b) => a - b);
+            const annualTotals = displayYears.map((year) => valuesByYear[year]
+                ? valuesByYear[year].reduce((sum, value) => sum + (value ?? 0), 0)
+                : totals?.get(year)?.received || null);
             const datasets = [
                 {
-                    label: 'Proventos Recebidos',
+                    label: 'Proventos recebidos',
                     data: annualTotals,
                     backgroundColor: '#2563eb',
                     borderRadius: 6,
@@ -48,30 +45,28 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
                 },
             ];
 
-            // Se tiver renda anual esperada, adicionar como stacked no ano corrente
-            if (rendaAnualEsperada && rendaAnualEsperada > 0) {
-                const currentYearIndex = years.findIndex((y) => Number(y) === currentYear);
-                const rendaEsperadaData = years.map((year, idx) => {
-                    if (idx === currentYearIndex) {
-                        // Calcular quanto falta para atingir a renda esperada
-                        const proventosRecebidos = annualTotals[idx] || 0;
-                        const faltante = rendaAnualEsperada - proventosRecebidos;
-                        return faltante > 0 ? faltante : 0;
-                    }
-                    return 0;
-                });
-
+            const upcoming = displayYears.map((year) => year === nextYear ? null : totals?.get(year)?.upcoming || null);
+            if (upcoming.some((value) => value !== null)) {
                 datasets.push({
-                    label: 'Renda Anual Esperada (restante)',
-                    data: rendaEsperadaData,
-                    backgroundColor: 'rgba(37, 99, 235, 0.5)', // Azul com 50% transparência
+                    label: 'A receber e Radar',
+                    data: upcoming,
+                    backgroundColor: '#0f766e',
+                    borderRadius: 6,
+                    stack: 'stack1',
+                });
+            }
+            if (totals?.get(nextYear)?.upcoming) {
+                datasets.push({
+                    label: `A receber e Radar · ${nextYear}`,
+                    data: displayYears.map((year) => year === nextYear ? totals.get(year).upcoming : null),
+                    backgroundColor: '#7c3aed',
                     borderRadius: 6,
                     stack: 'stack1',
                 });
             }
 
             return {
-                labels: years.map(String),
+                labels: displayYears.map(String),
                 datasets,
             };
         }
@@ -88,7 +83,7 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
                 },
             ],
         };
-    }, [months, selectedYear, valuesByYear, years, rendaAnualEsperada, currentYear]);
+    }, [months, selectedYear, valuesByYear, years, totals, nextYear]);
 
     if (!months.length && selectedYear !== 'agrupado') {
         return (
@@ -109,10 +104,11 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
         responsive: true,
         maintainAspectRatio: false,
         onClick: (_event, elements) => {
-            const point = elements.find((element) => element.datasetIndex === 0);
+            const point = elements[0];
             if (!point) return;
             if (isGrouped) {
-                selectYear(String(years[point.index]));
+                const year = data.labels[point.index];
+                if (years.some((entry) => String(entry) === year)) selectYear(year);
             } else {
                 const month = referenceMonths.indexOf(months[point.index]?.toLowerCase()) + 1;
                 if (month) setSelectedMonth(String(month));
@@ -167,7 +163,7 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
                     <div>
                         <p className="eyebrow">Investimentos</p>
                         <h3>Proventos</h3>
-                        <p className="muted small">Gráfico por ano (aba Proventos).</p>
+                        <p className="muted small">{isGrouped ? 'Previsões agrupadas por ano de resultado.' : 'Proventos recebidos por mês.'}</p>
                     </div>
                     <select
                         className="select"
@@ -188,6 +184,7 @@ function ProventosChart({ years = [], months = [], valuesByYear = {}, rendaAnual
                 </div>
             </div>
             <ProventosRecebidos
+                received={received}
                 year={isGrouped ? '' : selectedYear}
                 month={selectedMonth}
                 monthLabels={referenceMonths}

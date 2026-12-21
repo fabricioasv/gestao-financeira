@@ -6,15 +6,13 @@ import { StatusBanner } from './components/StatusBanner.jsx';
 import { InvestmentChart } from './components/InvestmentChart.jsx';
 import { FinancialChart } from './components/FinancialChart.jsx';
 import { ActionsTable } from './components/ActionsTable.jsx';
-import { ProventosChart } from './components/ProventosChart.jsx';
-import { DividendCalendar } from './components/DividendCalendar.jsx';
+import { ProventosView } from './components/ProventosView.jsx';
 import { CartaoChart } from './components/CartaoChart.jsx';
 import { FollowUpChart } from './components/FollowUpChart.jsx';
 import { MesAtualView } from './components/MesAtualView.jsx';
 import { AllocationChart } from './components/AllocationChart.jsx';
 import { InvestmentPlanChart } from './components/InvestmentPlanChart.jsx';
 import { InvestmentBenchmarkChart } from './components/InvestmentBenchmarkChart.jsx';
-import { RendaProjetivaView } from './components/RendaProjetivaView.jsx';
 import { logError } from './utils/logging.js';
 import { fetchConsolidado, fetchProventos, fetchCartaoDetalhe, fetchAcoesCarteira, fetchRendaProjetiva, fetchNetoInvest, fetchFollowUp, fetchAtual } from './services/api.js';
 import { transformConsolidado, transformProventos, transformCartaoDetalhe, transformAcoesCarteira } from './services/transformers.js';
@@ -64,7 +62,6 @@ function App() {
     const [stocks, setStocks] = useState({ headers: [], rows: [] });
     const [proventos, setProventos] = useState({ years: [], months: [], valuesByYear: {} });
     const [cartaoDetalhe, setCartaoDetalhe] = useState({ entries: [] });
-    const [rendaAnualEsperada, setRendaAnualEsperada] = useState(null);
     const [rendaProjetiva, setRendaProjetiva] = useState([]);
     const [netoInvest, setNetoInvest] = useState({ headers: [], rows: [] });
     const [followUp, setFollowUp] = useState([]);
@@ -142,11 +139,6 @@ function App() {
             const parsedCartaoDetalhe = transformCartaoDetalhe(cartaoDetalheData);
             const parsedAcoesCarteira = transformAcoesCarteira(acoesCarteiraData);
 
-            const rendaAnualRow = rendaProjetivaData?.find(
-                (row) => row['Dividendo por ação'] === 'Renda anual esperada' || row['Dividendo por aÃ§Ã£o'] === 'Renda anual esperada',
-            );
-            const rendaAnual = rendaAnualRow?.['Renda anual esperada'] ?? null;
-
             const parsedNetoInvest = {
                 headers: netoInvestData?.length > 0 ? Object.keys(netoInvestData[0]) : [],
                 rows: netoInvestData || [],
@@ -157,7 +149,6 @@ function App() {
                 proventos: parsedProventos,
                 cartaoDetalhe: parsedCartaoDetalhe,
                 stocks: parsedAcoesCarteira,
-                rendaAnualEsperada: rendaAnual,
                 rendaProjetiva: rendaProjetivaData || [],
                 netoInvest: parsedNetoInvest,
                 followUp: followUpData || [],
@@ -200,7 +191,6 @@ function App() {
         setStocks(parsed.stocks || { headers: [], rows: [] });
         setProventos(parsed.proventos || { years: [], months: [], valuesByYear: {} });
         setCartaoDetalhe(parsed.cartaoDetalhe || { entries: [] });
-        setRendaAnualEsperada(parsed.rendaAnualEsperada ?? null);
         setRendaProjetiva(parsed.rendaProjetiva || []);
         setNetoInvest(parsed.netoInvest || { headers: [], rows: [] });
         setFollowUp(parsed.followUp || []);
@@ -351,16 +341,7 @@ function App() {
                             {renderNetoInvest()}
                         </>
                     ) : activeMenu === 'proventos' ? (
-                        <>
-                            <ProventosChart
-                                years={proventos.years}
-                                months={proventos.months}
-                                valuesByYear={proventos.valuesByYear}
-                                rendaAnualEsperada={rendaAnualEsperada}
-                            />
-                            <DividendCalendar rows={stocks.rows} />
-                            <RendaProjetivaView data={rendaProjetiva} acoesCarteira={stocks.rows} />
-                        </>
+                        <ProventosView proventos={proventos} rendaProjetiva={rendaProjetiva} stocks={stocks.rows} />
                     ) : activeMenu === 'patrimonio' ? (
                         <>
                             <InvestmentChart labels={investments.labels} series={investments.series} title="Patrimônio consolidado" />
