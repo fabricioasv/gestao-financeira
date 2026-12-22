@@ -36,7 +36,7 @@ function document(version: string) {
         }],
         ['/sheets', { get: operation('GetAllSheets', 'Sheets', 'Lê as abas disponíveis') }],
         ['/sheets-list', { get: operation('GetAvailableSheets', 'Sheets', 'Lista os nomes das abas') }],
-        ['/connect-token', { post: operation('PluggyConnectToken', 'Pluggy', 'Emite token para finance-owner') }],
+        ['/connect-token', { post: operation('PluggyConnectToken', 'Pluggy', 'Emite token para finance_owner') }],
         ['/webhooks/pluggy', { post: operation('PluggyWebhook', 'Pluggy', 'Recebe uma notificação assinada') }],
     ]);
     return version === 'v2'

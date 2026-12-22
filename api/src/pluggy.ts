@@ -40,7 +40,7 @@ app.http('PluggyConnectToken', {
     handler: async (request) => {
         const principal = readPrincipal(request);
         if (!principal) return errorResponse(401, 'Entre no aplicativo para conectar uma conta.');
-        if (!principal.roles.includes('finance-owner'))
+        if (!principal.roles.includes('finance_owner'))
             return errorResponse(403, 'Sua conta não pode conectar contas bancárias.');
         if (request.headers.get('Sec-Fetch-Site') === 'cross-site')
             return errorResponse(403, 'Abra a conexão pelo aplicativo.');

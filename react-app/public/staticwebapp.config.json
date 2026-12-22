@@ -23,7 +23,7 @@
     },
     {
       "route": "/*",
-      "allowedRoles": ["finance-owner"],
+      "allowedRoles": ["finance_owner"],
       "headers": { "Cache-Control": "private, no-store" }
     }
   ],

@@ -57,7 +57,7 @@
             .then((session) => {
                 const principal = session?.clientPrincipal;
                 if (!principal) return;
-                if (principal.userRoles.includes('finance-owner')) {
+                if (principal.userRoles.includes('finance_owner')) {
                     if (location.pathname === '/login' || location.pathname === '/login.html') location.replace('/');
                     return;
                 }
