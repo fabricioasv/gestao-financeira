@@ -1,5 +1,7 @@
 # Roadmap: Azure Function HTTP Trigger com Swagger (.NET)
 
+> Registro histórico da API. A estrutura e a publicação atuais estão no [README](../react-app/README.md).
+
 ## 📋 Visão Geral
 
 ```
@@ -11,7 +13,7 @@
 
 **URL do Google Apps Script:**
 ```
-https://script.google.com/macros/s/AKfycbxORyepLXzHsosNCN5KK8LedK70_VZQkwlAtPbNxGCHyzYihfRjWMRpcburWU7PBEkm/exec
+<URL configurada no ambiente>
 ```
 
 ---

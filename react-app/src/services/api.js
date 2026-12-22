@@ -2,7 +2,7 @@
  * Serviço para comunicação com a Azure Function API
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:7071/api';
+const API_BASE_URL = '/api';
 const BCB_CDI_URL = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json';
 
 /**

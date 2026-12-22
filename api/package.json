@@ -1,0 +1,21 @@
+{
+  "name": "gestao-financeira-api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && func start --port 7071"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "swagger-ui-dist": "^5.36.0",
+    "yaml": "^2.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  }
+}

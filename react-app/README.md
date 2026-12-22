@@ -1,20 +1,70 @@
-# React + Vite
+# Gestão Financeira
 
-## Fonte de dados
+O Azure Static Web Apps serve o React e publica a API em TypeScript, compilada
+para Node.js 22, em rotas `/api` no mesmo domínio. A API consulta a planilha
+**Consolidado** por meio do Google Apps Script.
 
-A base de dados do sistema é a planilha Google Sheets chamada **Consolidado**.
+## Desenvolvimento local
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Use Node.js 22 e Azure Functions Core Tools 4.
 
-Currently, two official plugins are available:
+1. Copie `api/local.settings.example.json` para `api/local.settings.json` e
+   configure `GoogleAppsScriptUrl` com a URL do Apps Script. Inicie o Azurite
+   se usar `UseDevelopmentStorage=true`.
+   Se já tem um arquivo local, preserve os valores e use
+   `FUNCTIONS_WORKER_RUNTIME=node`.
+2. Em `api/`, execute `npm ci` e `npm start`. O script compila a API
+   TypeScript e inicia o Functions Core Tools na porta 7071.
+3. Em `react-app/`, execute `npm ci` e `npm run dev`. O Vite encaminha
+   as chamadas `/api` para a API local.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Publicação e troca de hospedagem
 
-## React Compiler
+1. Crie um Azure Static Web App com a API gerenciada. Na configuração de
+   produção do recurso, defina `GoogleAppsScriptUrl` com o valor usado
+   hoje pela Function App.
+2. Configure o secret `AZURE_STATIC_WEB_APPS_API_TOKEN_BRAVE_ISLAND_01C8CDF0F`
+   com o token de implantação do Static Web App no GitHub. O
+   [workflow do Azure](../.github/workflows/azure-static-web-apps-brave-island-01c8cdf0f.yml)
+   publica front e API em produção a partir da `main` e cria um preview para
+   pull requests. Configure `GoogleAppsScriptUrl` também no preview para ler
+   a planilha nesse ambiente.
+3. No domínio do Static Web App, valide `/api/health`,
+   `/api/sheets/proventos` e o carregamento da tela de Proventos.
+   Depois de validar o novo endereço e migrar o domínio personalizado,
+   se houver, desative os recursos antigos `wa-gestao-financeira` e
+   `fa-gestao-financeira`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Pluggy Connect
 
-## Expanding the ESLint configuration
+`POST /api/connect-token` emite o token de curta duração para o widget
+Pluggy Connect e retorna `{ "accessToken": "..." }`. A API extrai a
+identidade da sessão do Static Web App. A chamada dispensa corpo.
+No React, abra **Lançamentos → Conectar banco** para iniciar o widget. Para
+testar o fluxo com uma conta fictícia, selecione **Pluggy Bank** no widget.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+- Defina `CLIENT_ID` e `CLIENT_SECRET` com as credenciais reais da Pluggy em
+  `api/local.settings.json`, no bloco `Values`, ou no ambiente do processo
+  da API. No Azure, configure essas variáveis no ambiente de backend do
+  Static Web App. Mantenha os valores fora do React, do Git e do chat.
+- No gerenciamento de funções de usuário do Static Web App, atribua a
+  função personalizada `finance-owner` à sua conta e faça login. Para
+  testar no navegador localmente, use o emulador do Azure Static Web Apps
+  com a mesma função no login simulado.
+
+### Webhook da Pluggy
+
+1. No Dashboard da Pluggy, abra **Applications → Configure → Webhooks** e
+   gere o segredo de assinatura da aplicação. Defina o valor completo,
+   incluindo `whsec_`, em `PLUGGY_WEBHOOK_SIGNING_SECRET` no ambiente da API.
+   No desenvolvimento local, use o bloco `Values` de `api/local.settings.json`.
+2. Após publicar, cadastre `https://<domínio-do-app>/api/webhooks/pluggy` no
+   Dashboard para `item/created`, `item/updated` e `item/error`. A Pluggy
+   chama a URL por HTTPS e envia a assinatura em `X-Pluggy-Signature`.
+3. Confira o histórico de entregas no Dashboard. Uma entrega assinada e
+   válida recebe HTTP 200 com `{ "received": true }`.
+
+A rota registra os identificadores do evento e da conexão e, em caso de
+erro, o código da Pluggy. Ela confirma a entrega sem consultar a API da
+Pluggy. Uma rotina futura de sincronização deve tratar `eventId` como
+chave de idempotência, pois a Pluggy pode reenviar notificações.
