@@ -68,6 +68,11 @@
     gap: 10px;
 }
 
+.header-actions a.btn {
+    display: inline-flex;
+    align-items: center;
+}
+
 .sync-pill {
     display: inline-flex;
     align-items: center;

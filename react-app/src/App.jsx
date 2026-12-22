@@ -258,16 +258,14 @@ function App() {
                 <div className="site-header-inner">
                     <div className="brand">
                         <div className="logo-mark">10</div>
-                        <div>
-                            <p className="eyebrow">Carteira pública</p>
-                            <strong>Gestão Financeira</strong>
-                        </div>
+                        <strong>Gestão Financeira</strong>
                     </div>
                     <div className="header-actions">
                         <span className="sync-pill">{lastUpdate ? 'Atualizado' : 'Carregando'}</span>
                         <button type="button" className="btn primary" onClick={loadDefaultData}>
                             Recarregar
                         </button>
+                        <a className="btn outline" href="/.auth/logout?post_logout_redirect_uri=/login">Sair</a>
                     </div>
                 </div>
             </header>

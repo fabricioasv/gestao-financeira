@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Entrar | Gestão Financeira</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            background: #f4f6f8;
+            color: #1f2933;
+        }
+        * { box-sizing: border-box; }
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 1.5rem;
+            display: grid;
+            place-items: center;
+        }
+        main {
+            width: min(100%, 26rem);
+            padding: clamp(1.5rem, 5vw, 2.5rem);
+            border: 1px solid #e5e7eb;
+            border-radius: 1rem;
+            background: #fff;
+            box-shadow: 0 12px 36px #1f293312;
+        }
+        h1 { font-size: clamp(1.6rem, 6vw, 2rem); margin: 0; }
+        p { color: #4b5563; line-height: 1.5; margin: 0.75rem 0 1.5rem; }
+        a {
+            min-height: 2.75rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.75rem 1rem;
+            border-radius: 0.55rem;
+            background: #15803d;
+            color: #fff;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        a:hover { background: #166534; }
+        a:focus-visible { outline: 2px solid #111827; outline-offset: 3px; }
+    </style>
+</head>
+<body>
+    <main aria-labelledby="title">
+        <h1 id="title">Gestão Financeira</h1>
+        <p id="instructions" role="status">Entre com a conta do GitHub autorizada a acessar o painel.</p>
+        <a id="sign-in" href="/.auth/login/github?post_login_redirect_uri=/">Entrar com GitHub</a>
+    </main>
+    <script>
+        fetch('/.auth/me', { cache: 'no-store' })
+            .then((response) => response.ok ? response.json() : null)
+            .then((session) => {
+                const principal = session?.clientPrincipal;
+                if (!principal) return;
+                if (principal.userRoles.includes('finance-owner')) {
+                    if (location.pathname === '/login' || location.pathname === '/login.html') location.replace('/');
+                    return;
+                }
+                document.getElementById('instructions').textContent = 'Sua conta ainda não tem acesso ao painel.';
+                const link = document.getElementById('sign-in');
+                link.href = '/.auth/logout?post_logout_redirect_uri=/login';
+                link.textContent = 'Trocar de conta';
+            })
+            .catch(() => {});
+    </script>
+</body>
+</html>

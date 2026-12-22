@@ -4,12 +4,31 @@
   },
   "routes": [
     {
-      "route": "/api/connect-token*",
-      "allowedRoles": ["finance-owner"]
+      "route": "/login",
+      "rewrite": "/login.html",
+      "allowedRoles": ["anonymous"]
+    },
+    {
+      "route": "/login.html",
+      "allowedRoles": ["anonymous"]
+    },
+    {
+      "route": "/.auth/*",
+      "allowedRoles": ["anonymous"]
+    },
+    {
+      "route": "/api/webhooks/pluggy",
+      "methods": ["POST"],
+      "allowedRoles": ["anonymous"]
+    },
+    {
+      "route": "/*",
+      "allowedRoles": ["finance-owner"],
+      "headers": { "Cache-Control": "private, no-store" }
     }
   ],
-  "navigationFallback": {
-    "rewrite": "/index.html",
-    "exclude": ["/api", "/api/*", "/assets/*"]
+  "responseOverrides": {
+    "401": { "rewrite": "/login.html", "statusCode": 401 },
+    "403": { "rewrite": "/login.html", "statusCode": 403 }
   }
 }

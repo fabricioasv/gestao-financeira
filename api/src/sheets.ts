@@ -19,6 +19,7 @@ const availableSheets = sheetRoutes.map(([, , sheet]) => sheet);
 const jsonHeaders = {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'private, no-store',
 };
 const decimalColumns = new Set([
     'R$ Alvo Neto', 'R$ Alvo 12%', 'R$ Base p/ PT', 'Desvio PL Proj.', 'Div. Proj.', 'Luc. x Cotação',

@@ -29,7 +29,8 @@ Use Node.js 22 e Azure Functions Core Tools 4.
    publica front e API em produção a partir da `main` e cria um preview para
    pull requests. Configure `GoogleAppsScriptUrl` também no preview para ler
    a planilha nesse ambiente.
-3. No domínio do Static Web App, valide `/api/health`,
+3. No domínio do Static Web App, entre com uma conta com a função
+   `finance-owner` e valide `/api/health`,
    `/api/sheets/proventos` e o carregamento da tela de Proventos.
    Depois de validar o novo endereço e migrar o domínio personalizado,
    se houver, desative os recursos antigos `wa-gestao-financeira` e
@@ -47,10 +48,17 @@ testar o fluxo com uma conta fictícia, selecione **Pluggy Bank** no widget.
   `api/local.settings.json`, no bloco `Values`, ou no ambiente do processo
   da API. No Azure, configure essas variáveis no ambiente de backend do
   Static Web App. Mantenha os valores fora do React, do Git e do chat.
-- No gerenciamento de funções de usuário do Static Web App, atribua a
-  função personalizada `finance-owner` à sua conta e faça login. Para
-  testar no navegador localmente, use o emulador do Azure Static Web Apps
-  com a mesma função no login simulado.
+
+## Acesso ao painel
+
+O painel publicado abre uma tela **Entrar com GitHub**. No gerenciamento de
+funções do Static Web App, convide a conta do GitHub com a função
+`finance-owner` para liberar o painel e as rotas de leitura. O webhook da
+Pluggy recebe notificações de servidor autenticadas pela assinatura.
+
+Para testar o login localmente, use o emulador do Azure Static Web Apps e
+atribua `finance-owner` na tela de login simulada. O Vite sozinho serve o
+frontend para desenvolvimento e encaminha as chamadas à API local.
 
 ### Webhook da Pluggy
 
