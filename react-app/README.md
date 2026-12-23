@@ -64,6 +64,10 @@ servidor. O Passport continua responsável por atualizar os dados no banco.
    O servidor percorre o histórico disponível e grava na aba **Open Finance**
    da Consolidado. O resultado conta registros novos, atualizados e iguais.
 
+A tela exibe a data e hora da última sincronização concluída, armazenada
+na aba Open Finance. Se o script já estiver implantado, publique uma nova
+versão na mesma implantação para preservar a URL `/exec`.
+
 A chave de uma linha é o par **ID da conta + ID da transação**. Se o Passport
 deixar de retornar um lançamento, a linha já registrada continua no histórico.
 

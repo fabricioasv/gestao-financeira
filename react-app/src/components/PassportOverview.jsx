@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 const timeFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const sheetUrl = '/api/pluggy/passport/sincronizar-planilha';
 
 function money(amount, currency) {
     if (amount === null) return '—';
@@ -13,6 +14,7 @@ export function PassportOverview() {
     const [selected, setSelected] = useState('');
     const [status, setStatus] = useState({ loading: true });
     const [sync, setSync] = useState(null);
+    const [sheetStatus, setSheetStatus] = useState(null);
     const request = useRef(null);
 
     const load = useCallback(async (method) => {
@@ -39,14 +41,34 @@ export function PassportOverview() {
         return () => request.current?.abort();
     }, [load]);
 
+    useEffect(() => {
+        const controller = new AbortController();
+        async function loadSyncStatus() {
+            try {
+                const response = await fetch(sheetUrl, { signal: controller.signal });
+                if (!response.ok) throw new Error();
+                const result = await response.json();
+                if (!controller.signal.aborted) setSheetStatus((current) => current?.lastSyncedAt ? current : result);
+            } catch {
+                if (!controller.signal.aborted) setSheetStatus((current) => current ?? { unavailable: true });
+            }
+        }
+        loadSyncStatus();
+        return () => controller.abort();
+    }, []);
+
     async function syncSheet() {
         if (sync?.loading) return;
         setSync({ loading: true });
         try {
-            const response = await fetch('/api/pluggy/passport/sincronizar-planilha', { method: 'POST' });
+            const response = await fetch(sheetUrl, { method: 'POST' });
             const result = await response.json().catch(() => null);
-            if (!response.ok || !result) throw new Error(result?.error || 'Não foi possível sincronizar a planilha.');
+            if (!response.ok || !result) {
+                setSync({ error: result?.error || 'Não foi possível sincronizar a planilha.', code: result?.code });
+                return;
+            }
             setSync({ result });
+            if (result.lastSyncedAt) setSheetStatus({ lastSyncedAt: result.lastSyncedAt });
         } catch (error) {
             setSync({ error: error.message });
         }
@@ -59,6 +81,15 @@ export function PassportOverview() {
                 <div>
                     <h3 id="passport-title">Open Finance</h3>
                     {data && <p className="muted small">Consultado em {timeFormat.format(new Date(data.updatedAt))}</p>}
+                    <p className="muted small">
+                        {sheetStatus?.lastSyncedAt
+                            ? <>Última sincronização com a planilha em <time dateTime={sheetStatus.lastSyncedAt}>
+                                {timeFormat.format(new Date(sheetStatus.lastSyncedAt))}
+                            </time></>
+                            : !sheetStatus ? 'Consultando a última sincronização com a planilha…'
+                                : sheetStatus.unavailable ? 'Data da última sincronização indisponível.'
+                                    : 'Nenhuma sincronização registrada com a planilha.'}
+                    </p>
                 </div>
                 <div className="passport-actions">
                     <button type="button" className="btn outline" disabled={status.loading} onClick={() => load('POST')}>
@@ -70,7 +101,7 @@ export function PassportOverview() {
                 </div>
             </div>
             {status.error && <p role="alert">{status.error}</p>}
-            {sync?.error && <p role="alert">{sync.error}</p>}
+            {sync?.error && <p role="alert">{sync.error}{sync.code && <> Código <code>{sync.code}</code>.</>}</p>}
             {sync?.result && (
                 <p role="status">
                     {sync.result.inserted} novos, {sync.result.updated} atualizados e {sync.result.unchanged} sem alterações.

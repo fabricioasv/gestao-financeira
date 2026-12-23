@@ -4,6 +4,7 @@ const LABELS = ['Data', 'Conta', 'Descrição', 'Valor', 'Moeda', 'Categoria', '
 const ACCOUNT_ID = 8;
 const TRANSACTION_ID = 9;
 const UPDATED_AT = 10;
+const LAST_SYNC = 'OPEN_FINANCE_LAST_SYNC';
 
 function doPost(request) {
   const properties = PropertiesService.getScriptProperties();
@@ -17,6 +18,14 @@ function doPost(request) {
   }
   if (!secret || secret.length < 32 || !spreadsheetId || !matchesSecret(secret, body?.secret))
     return reply({ ok: false, code: 'unauthorized' });
+  if (body.action === 'status') {
+    try {
+      const metadata = lastSyncMetadata(openFinanceSheet(spreadsheetId));
+      return reply({ ok: true, lastSyncedAt: metadata?.getValue() ?? null });
+    } catch {
+      return reply({ ok: false, code: 'sheet_error' });
+    }
+  }
   if (!Array.isArray(body.rows) || body.rows.length > 20000 || !body.rows.every(validRow))
     return reply({ ok: false, code: 'invalid_rows' });
 
@@ -52,9 +61,18 @@ function rowKey(row) {
   return JSON.stringify([row[ACCOUNT_ID], row[TRANSACTION_ID]]);
 }
 
-function syncSheet(spreadsheetId, incoming) {
+function openFinanceSheet(spreadsheetId) {
   const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(TAB);
   if (!sheet) throw new Error('Aba Open Finance ausente.');
+  return sheet;
+}
+
+function lastSyncMetadata(sheet) {
+  return sheet.getDeveloperMetadata().find((entry) => entry.getKey() === LAST_SYNC);
+}
+
+function syncSheet(spreadsheetId, incoming) {
+  const sheet = openFinanceSheet(spreadsheetId);
   const lastRow = sheet.getLastRow();
   const values = sheet.getRange(1, 1, Math.max(1, lastRow), LABELS.length).getValues();
   const [header, ...existing] = values;
@@ -89,8 +107,6 @@ function syncSheet(spreadsheetId, incoming) {
       result.updated++;
     }
   }
-  if (writes.size === 0) return result;
-
   const sheetId = sheet.getSheetId();
   const requests = [];
   if (nextRow > sheet.getMaxRows()) {
@@ -108,10 +124,23 @@ function syncSheet(spreadsheetId, incoming) {
     })) });
     previous = index;
   }
+  const metadata = lastSyncMetadata(sheet);
+  const lastSyncedAt = new Date().toISOString();
+  if (metadata) {
+    requests.push({ updateDeveloperMetadata: {
+      dataFilters: [{ developerMetadataLookup: { metadataId: metadata.getId() } }],
+      developerMetadata: { metadataValue: lastSyncedAt }, fields: 'metadataValue',
+    } });
+  } else {
+    requests.push({ createDeveloperMetadata: { developerMetadata: {
+      metadataKey: LAST_SYNC, metadataValue: lastSyncedAt, location: { sheetId }, visibility: 'DOCUMENT',
+    } } });
+  }
   Sheets.Spreadsheets.batchUpdate({ requests }, spreadsheetId);
-  return result;
+  return { ...result, lastSyncedAt };
 }
 
 function reply(payload) {
+  if (!payload.ok) console.warn('Open Finance: ' + payload.code);
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
 }

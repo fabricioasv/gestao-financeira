@@ -4,7 +4,7 @@ import { errorResponse, readPrincipal } from './pluggy.js';
 import { readBody } from './pluggyWebhook.js';
 import { fetchPassportArchive, fetchPassportSnapshot, PassportRequestError, type PassportSnapshot } from './passportData.js';
 import { readSnapshot, writeSnapshot } from './passportSnapshot.js';
-import { sheetWriter } from './passportSheets.js';
+import { PassportSheetError, sheetWriter } from './passportSheets.js';
 
 const itemPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const refreshEvents = new Set(['item/created', 'item/updated', 'item/error', 'item/deleted',
@@ -67,24 +67,37 @@ app.http('GetPassportData', {
 });
 
 app.http('SyncPassportSheet', {
-    methods: ['POST'], authLevel: 'anonymous', route: 'pluggy/passport/sincronizar-planilha',
+    methods: ['GET', 'POST'], authLevel: 'anonymous', route: 'pluggy/passport/sincronizar-planilha',
     handler: async (request, context) => {
         const accessError = passportAccessError(request);
         if (accessError) return accessError;
+        const sheet = sheetWriter();
+        if (!sheet) return errorResponse(503, 'Configure a gravação na aba Open Finance da Consolidado.');
+        if (request.method === 'GET') {
+            try {
+                const status = await sheet.status(AbortSignal.timeout(8_000));
+                return { headers: { 'Cache-Control': 'no-store' }, jsonBody: status };
+            } catch {
+                return errorResponse(502, 'Não foi possível consultar a última sincronização.');
+            }
+        }
         const itemId = configuredItem();
         if (!itemId) return errorResponse(503, 'Configure o acesso do Passport no servidor.');
-        const write = sheetWriter();
-        if (!write) return errorResponse(503, 'Configure a gravação na aba Open Finance da Consolidado.');
 
         try {
             const deadline = AbortSignal.timeout(38_000);
             const rows = await fetchPassportArchive(itemId, deadline);
-            const result = await write(rows, deadline);
+            const result = await sheet.sync(rows, deadline);
             return { headers: { 'Cache-Control': 'no-store' }, jsonBody: result };
         } catch (error) {
             if (error instanceof PassportRequestError) {
                 context.warn(error.message);
                 return errorResponse(502, error.message);
+            }
+            if (error instanceof PassportSheetError) {
+                context.warn(error.code);
+                return { status: 502, headers: { 'Cache-Control': 'no-store' },
+                    jsonBody: { error: error.message, code: error.code } };
             }
             context.warn('A sincronização da aba Open Finance não foi confirmada.');
             return errorResponse(502, 'Não foi possível confirmar a sincronização da planilha. Você pode tentar novamente sem duplicar linhas.');

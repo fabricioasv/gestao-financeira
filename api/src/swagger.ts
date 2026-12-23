@@ -42,6 +42,7 @@ function document(version: string) {
             post: operation('RefreshPassportData', 'Pluggy', 'Reconsulta os lançamentos no Passport'),
         }],
         ['/pluggy/passport/sincronizar-planilha', {
+            get: operation('GetPassportSheetSyncStatus', 'Pluggy', 'Consulta a data da última sincronização'),
             post: operation('SyncPassportSheet', 'Pluggy', 'Sincroniza os lançamentos na aba Open Finance'),
         }],
         ['/webhooks/pluggy', { post: operation('PluggyWebhook', 'Pluggy', 'Recebe uma notificação assinada') }],
