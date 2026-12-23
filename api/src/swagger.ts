@@ -37,6 +37,10 @@ function document(version: string) {
         ['/sheets', { get: operation('GetAllSheets', 'Sheets', 'Lê as abas disponíveis') }],
         ['/sheets-list', { get: operation('GetAvailableSheets', 'Sheets', 'Lista os nomes das abas') }],
         ['/connect-token', { post: operation('PluggyConnectToken', 'Pluggy', 'Emite token para finance_owner') }],
+        ['/pluggy/passport', {
+            get: operation('GetPassportData', 'Pluggy', 'Consulta contas e lançamentos do Passport'),
+            post: operation('RefreshPassportData', 'Pluggy', 'Reconsulta os lançamentos no Passport'),
+        }],
         ['/webhooks/pluggy', { post: operation('PluggyWebhook', 'Pluggy', 'Recebe uma notificação assinada') }],
     ]);
     return version === 'v2'

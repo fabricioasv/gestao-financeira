@@ -6,6 +6,9 @@
     "GoogleAppsScriptUrl": "https://script.google.com/macros/s/SEU_DEPLOYMENT/exec",
     "CLIENT_ID": "",
     "CLIENT_SECRET": "",
+    "PLUGGY_ITEM_ID": "",
+    "PLUGGY_PASSPORT_WEBHOOK_TOKEN": "",
+    "PLUGGY_SNAPSHOT_BLOB_URL": "",
     "PLUGGY_WEBHOOK_SIGNING_SECRET": ""
   }
 }

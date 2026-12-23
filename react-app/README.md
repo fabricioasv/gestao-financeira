@@ -36,18 +36,30 @@ Use Node.js 22 e Azure Functions Core Tools 4.
    se houver, desative os recursos antigos `wa-gestao-financeira` e
    `fa-gestao-financeira`.
 
-## Pluggy Connect
+## Pluggy Passport
 
-`POST /api/connect-token` emite o token de curta duração para o widget
-Pluggy Connect e retorna `{ "accessToken": "..." }`. A API extrai a
-identidade da sessão do Static Web App. A chamada dispensa corpo.
-No React, abra **Lançamentos → Conectar banco** para iniciar o widget. Para
-testar o fluxo com uma conta fictícia, selecione **Pluggy Bank** no widget.
+Conecte o banco no Passport, selecione a conexão em **Conexões na API** e
+configure `CLIENT_ID`, `CLIENT_SECRET` e `PLUGGY_ITEM_ID` no ambiente
+**Production** do Static Web App. Em desenvolvimento, use o bloco `Values`
+de `api/local.settings.json`. As credenciais são usadas somente pela API.
 
-- Defina `CLIENT_ID` e `CLIENT_SECRET` com as credenciais reais da Pluggy em
-  `api/local.settings.json`, no bloco `Values`, ou no ambiente do processo
-  da API. No Azure, configure essas variáveis no ambiente de backend do
-  Static Web App. Mantenha os valores fora do React, do Git e do chat.
+**Lançamentos → Open Finance** mostra os saldos e até 30 lançamentos
+recentes por conta. O botão **Atualizar do Passport** relê os dados no
+servidor. O Passport continua responsável por atualizar os dados no banco.
+
+### Webhook do Passport
+
+1. Gere um token aleatório de 32 bytes, por exemplo com
+   `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+   Salve-o como `PLUGGY_PASSPORT_WEBHOOK_TOKEN` no ambiente do backend.
+2. Em **Acesso via API → Webhooks**, use a URL
+   `https://<domínio-do-app>/api/webhooks/passport/<token>` e selecione
+   `item/updated`. Trate a URL completa como um segredo.
+3. Para manter uma cópia compartilhada entre instâncias da API, configure
+   opcionalmente `PLUGGY_SNAPSHOT_BLOB_URL` com a URL HTTPS de um único blob
+   privado, incluindo um SAS restrito a leitura, criação e escrita. O webhook
+   invalida essa cópia; a próxima consulta autenticada recarrega os dados.
+   Sem essa configuração, a API consulta o Passport a cada leitura do painel.
 
 ## Acesso ao painel
 
@@ -60,7 +72,7 @@ Para testar o login localmente, use o emulador do Azure Static Web Apps e
 atribua `finance_owner` na tela de login simulada. O Vite sozinho serve o
 frontend para desenvolvimento e encaminha as chamadas à API local.
 
-### Webhook da Pluggy
+### Webhook assinado de aplicações do Dashboard
 
 1. No Dashboard da Pluggy, abra **Applications → Configure → Webhooks** e
    gere o segredo de assinatura da aplicação. Defina o valor completo,

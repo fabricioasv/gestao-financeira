@@ -17,7 +17,7 @@ function readSignature(header: string | null) {
     return { timestamp, hash: Buffer.from(hash, 'hex') };
 }
 
-async function readBody(request: HttpRequest) {
+export async function readBody(request: HttpRequest) {
     if (Number(request.headers.get('Content-Length')) > maxBodyBytes) return null;
     const reader = request.body?.getReader();
     if (!reader) return Buffer.alloc(0);

@@ -30,6 +30,11 @@
       "allowedRoles": ["anonymous"]
     },
     {
+      "route": "/api/webhooks/passport/*",
+      "methods": ["POST"],
+      "allowedRoles": ["anonymous"]
+    },
+    {
       "route": "/*",
       "allowedRoles": ["finance_owner"],
       "headers": { "Cache-Control": "private, no-store" }

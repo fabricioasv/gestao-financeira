@@ -10,7 +10,7 @@ import { ProventosView } from './components/ProventosView.jsx';
 import { CartaoChart } from './components/CartaoChart.jsx';
 import { FollowUpChart } from './components/FollowUpChart.jsx';
 import { MesAtualView } from './components/MesAtualView.jsx';
-import { OpenFinanceConnect } from './components/OpenFinanceConnect.jsx';
+import { PassportOverview } from './components/PassportOverview.jsx';
 import { AllocationChart } from './components/AllocationChart.jsx';
 import { InvestmentPlanChart } from './components/InvestmentPlanChart.jsx';
 import { InvestmentBenchmarkChart } from './components/InvestmentBenchmarkChart.jsx';
@@ -361,7 +361,7 @@ function App() {
                         </>
                     ) : (
                         <>
-                            <OpenFinanceConnect />
+                            <PassportOverview />
                             <MesAtualView data={atual} />
                             <CartaoChart entries={cartaoDetalhe.entries} />
                         </>

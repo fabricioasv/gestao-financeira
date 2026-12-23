@@ -3,11 +3,11 @@ import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions';
 const pluggyApi = 'https://api.pluggy.ai/';
 const noStore = { 'Cache-Control': 'no-store' };
 
-function errorResponse(status: number, error: string): HttpResponseInit {
+export function errorResponse(status: number, error: string): HttpResponseInit {
     return { status, headers: noStore, jsonBody: { error } };
 }
 
-function readPrincipal(request: HttpRequest) {
+export function readPrincipal(request: HttpRequest) {
     const header = request.headers.get('x-ms-client-principal');
     if (!header) return null;
     try {

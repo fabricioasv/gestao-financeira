@@ -2,6 +2,7 @@ import { app } from '@azure/functions';
 import './sheets.js';
 import './pluggy.js';
 import './pluggyWebhook.js';
+import './passport.js';
 import './swagger.js';
 
 app.http('HealthCheck', {
