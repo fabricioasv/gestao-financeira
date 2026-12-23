@@ -2,8 +2,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { app, type HttpRequest, type InvocationContext } from '@azure/functions';
 import { errorResponse, readPrincipal } from './pluggy.js';
 import { readBody } from './pluggyWebhook.js';
-import { fetchPassportSnapshot, PassportRequestError, type PassportSnapshot } from './passportData.js';
+import { fetchPassportArchive, fetchPassportSnapshot, PassportRequestError, type PassportSnapshot } from './passportData.js';
 import { readSnapshot, writeSnapshot } from './passportSnapshot.js';
+import { sheetWriter } from './passportSheets.js';
 
 const itemPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const refreshEvents = new Set(['item/created', 'item/updated', 'item/error', 'item/deleted',
@@ -14,17 +15,27 @@ function response({ updatedAt, accounts }: PassportSnapshot) {
     return { headers: { 'Cache-Control': 'no-store' }, jsonBody: { updatedAt, accounts } };
 }
 
-async function servePassport(request: HttpRequest, context: InvocationContext) {
+function passportAccessError(request: HttpRequest) {
     const principal = readPrincipal(request);
     if (!principal) return errorResponse(401, 'Entre para consultar o Open Finance.');
     if (!principal.roles.includes('finance_owner'))
         return errorResponse(403, 'Sua conta não tem acesso ao Open Finance.');
     if (request.headers.get('Sec-Fetch-Site') === 'cross-site')
         return errorResponse(403, 'Abra o Open Finance pelo aplicativo.');
+}
 
+function configuredItem() {
     const itemId = process.env.PLUGGY_ITEM_ID?.trim();
     if (!itemId || !itemPattern.test(itemId) || !process.env.CLIENT_ID?.trim() || !process.env.CLIENT_SECRET?.trim())
-        return errorResponse(503, 'Configure CLIENT_ID, CLIENT_SECRET e PLUGGY_ITEM_ID do Passport no servidor.');
+        return null;
+    return itemId;
+}
+
+async function servePassport(request: HttpRequest, context: InvocationContext) {
+    const accessError = passportAccessError(request);
+    if (accessError) return accessError;
+    const itemId = configuredItem();
+    if (!itemId) return errorResponse(503, 'Configure CLIENT_ID, CLIENT_SECRET e PLUGGY_ITEM_ID do Passport no servidor.');
     try {
         const saved = await readSnapshot().catch(() => {
             context.warn('Armazenamento do Passport indisponível. Consultando a Pluggy diretamente.');
@@ -53,6 +64,32 @@ async function servePassport(request: HttpRequest, context: InvocationContext) {
 app.http('GetPassportData', {
     methods: ['GET', 'POST'], authLevel: 'anonymous', route: 'pluggy/passport',
     handler: servePassport,
+});
+
+app.http('SyncPassportSheet', {
+    methods: ['POST'], authLevel: 'anonymous', route: 'pluggy/passport/sincronizar-planilha',
+    handler: async (request, context) => {
+        const accessError = passportAccessError(request);
+        if (accessError) return accessError;
+        const itemId = configuredItem();
+        if (!itemId) return errorResponse(503, 'Configure o acesso do Passport no servidor.');
+        const write = sheetWriter();
+        if (!write) return errorResponse(503, 'Configure a gravação na aba Open Finance da Consolidado.');
+
+        try {
+            const deadline = AbortSignal.timeout(38_000);
+            const rows = await fetchPassportArchive(itemId, deadline);
+            const result = await write(rows, deadline);
+            return { headers: { 'Cache-Control': 'no-store' }, jsonBody: result };
+        } catch (error) {
+            if (error instanceof PassportRequestError) {
+                context.warn(error.message);
+                return errorResponse(502, error.message);
+            }
+            context.warn('A sincronização da aba Open Finance não foi confirmada.');
+            return errorResponse(502, 'Não foi possível confirmar a sincronização da planilha. Você pode tentar novamente sem duplicar linhas.');
+        }
+    },
 });
 
 function tokenMatches(received: string | undefined, expected: string) {

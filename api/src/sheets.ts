@@ -26,8 +26,8 @@ const decimalColumns = new Set([
 ]);
 
 async function readSheet(sheet: string) {
-    const base = process.env.GoogleAppsScriptUrl;
-    if (!base) throw new Error('GoogleAppsScriptUrl não configurada.');
+    const base = process.env.PLUGGY_SHEETS_READ_URL?.trim() || process.env.GoogleAppsScriptUrl?.trim();
+    if (!base) throw new Error('PLUGGY_SHEETS_READ_URL não configurada.');
     const url = new URL(base);
     url.searchParams.set('sheet', sheet);
     const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });

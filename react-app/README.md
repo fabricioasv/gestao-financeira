@@ -9,7 +9,7 @@ para Node.js 22, em rotas `/api` no mesmo domínio. A API consulta a planilha
 Use Node.js 22 e Azure Functions Core Tools 4.
 
 1. Copie `api/local.settings.example.json` para `api/local.settings.json` e
-   configure `GoogleAppsScriptUrl` com a URL do Apps Script. Inicie o Azurite
+   configure `PLUGGY_SHEETS_READ_URL` com a URL do Apps Script. Inicie o Azurite
    se usar `UseDevelopmentStorage=true`.
    Se já tem um arquivo local, preserve os valores e use
    `FUNCTIONS_WORKER_RUNTIME=node`.
@@ -21,13 +21,13 @@ Use Node.js 22 e Azure Functions Core Tools 4.
 ## Publicação e troca de hospedagem
 
 1. Crie um Azure Static Web App com a API gerenciada. Na configuração de
-   produção do recurso, defina `GoogleAppsScriptUrl` com o valor usado
+   produção do recurso, defina `PLUGGY_SHEETS_READ_URL` com o valor usado
    hoje pela Function App.
 2. Configure o secret `AZURE_STATIC_WEB_APPS_API_TOKEN_BRAVE_ISLAND_01C8CDF0F`
    com o token de implantação do Static Web App no GitHub. O
    [workflow do Azure](../.github/workflows/azure-static-web-apps-brave-island-01c8cdf0f.yml)
    publica front e API em produção a partir da `main` e cria um preview para
-   pull requests. Configure `GoogleAppsScriptUrl` também no preview para ler
+   pull requests. Configure `PLUGGY_SHEETS_READ_URL` também no preview para ler
    a planilha nesse ambiente.
 3. No domínio do Static Web App, entre com uma conta com a função
    `finance_owner` e valide `/api/health`,
@@ -46,6 +46,26 @@ de `api/local.settings.json`. As credenciais são usadas somente pela API.
 **Lançamentos → Open Finance** mostra os saldos e até 30 lançamentos
 recentes por conta. O botão **Atualizar do Passport** relê os dados no
 servidor. O Passport continua responsável por atualizar os dados no banco.
+
+### Sincronizar com a Consolidado
+
+1. Crie um projeto separado no Google Apps Script com uma conta que possa
+   editar a Consolidado. Copie [open-finance.gs](../integrations/google-apps-script/open-finance.gs)
+   e adicione o serviço avançado **Google Sheets API** com identificador `Sheets`.
+2. Defina nas propriedades do script `CONSOLIDADO_SPREADSHEET_ID` com o ID
+   da planilha e `PLUGGY_SHEETS_WRITE_SECRET` com um segredo aleatório de pelo
+   menos 32 caracteres. Implante como **Aplicativo da Web**, escolha **Eu**
+   em **Executar como** e **Qualquer pessoa** em **Quem pode acessar**.
+   O segredo autentica cada chamada.
+3. No Azure Static Web App, configure `PLUGGY_SHEETS_WRITE_URL` com a URL
+   `/exec` do script e `PLUGGY_SHEETS_WRITE_SECRET` com o mesmo segredo.
+   Guarde ambos no ambiente do servidor, fora do navegador e do Git.
+4. Em **Lançamentos → Open Finance**, clique em **Sincronizar com a planilha**.
+   O servidor percorre o histórico disponível e grava na aba **Open Finance**
+   da Consolidado. O resultado conta registros novos, atualizados e iguais.
+
+A chave de uma linha é o par **ID da conta + ID da transação**. Se o Passport
+deixar de retornar um lançamento, a linha já registrada continua no histórico.
 
 ### Webhook do Passport
 

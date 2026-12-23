@@ -41,6 +41,9 @@ function document(version: string) {
             get: operation('GetPassportData', 'Pluggy', 'Consulta contas e lançamentos do Passport'),
             post: operation('RefreshPassportData', 'Pluggy', 'Reconsulta os lançamentos no Passport'),
         }],
+        ['/pluggy/passport/sincronizar-planilha', {
+            post: operation('SyncPassportSheet', 'Pluggy', 'Sincroniza os lançamentos na aba Open Finance'),
+        }],
         ['/webhooks/pluggy', { post: operation('PluggyWebhook', 'Pluggy', 'Recebe uma notificação assinada') }],
     ]);
     return version === 'v2'

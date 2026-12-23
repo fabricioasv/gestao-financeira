@@ -12,6 +12,7 @@ export function PassportOverview() {
     const [data, setData] = useState(null);
     const [selected, setSelected] = useState('');
     const [status, setStatus] = useState({ loading: true });
+    const [sync, setSync] = useState(null);
     const request = useRef(null);
 
     const load = useCallback(async (method) => {
@@ -38,6 +39,19 @@ export function PassportOverview() {
         return () => request.current?.abort();
     }, [load]);
 
+    async function syncSheet() {
+        if (sync?.loading) return;
+        setSync({ loading: true });
+        try {
+            const response = await fetch('/api/pluggy/passport/sincronizar-planilha', { method: 'POST' });
+            const result = await response.json().catch(() => null);
+            if (!response.ok || !result) throw new Error(result?.error || 'Não foi possível sincronizar a planilha.');
+            setSync({ result });
+        } catch (error) {
+            setSync({ error: error.message });
+        }
+    }
+
     const account = data?.accounts.find((entry) => entry.id === selected);
     return (
         <section className="panel" aria-labelledby="passport-title">
@@ -46,11 +60,22 @@ export function PassportOverview() {
                     <h3 id="passport-title">Open Finance</h3>
                     {data && <p className="muted small">Consultado em {timeFormat.format(new Date(data.updatedAt))}</p>}
                 </div>
-                <button type="button" className="btn primary" disabled={status.loading} onClick={() => load('POST')}>
-                    {status.loading ? 'Consultando…' : 'Atualizar do Passport'}
-                </button>
+                <div className="passport-actions">
+                    <button type="button" className="btn outline" disabled={status.loading} onClick={() => load('POST')}>
+                        {status.loading ? 'Consultando…' : 'Atualizar do Passport'}
+                    </button>
+                    <button type="button" className="btn primary" disabled={sync?.loading} onClick={syncSheet}>
+                        {sync?.loading ? 'Sincronizando…' : 'Sincronizar com a planilha'}
+                    </button>
+                </div>
             </div>
             {status.error && <p role="alert">{status.error}</p>}
+            {sync?.error && <p role="alert">{sync.error}</p>}
+            {sync?.result && (
+                <p role="status">
+                    {sync.result.inserted} novos, {sync.result.updated} atualizados e {sync.result.unchanged} sem alterações.
+                </p>
+            )}
             {data && !account && <p>Nenhuma conta disponível para essa conexão.</p>}
             {account && (
                 <>

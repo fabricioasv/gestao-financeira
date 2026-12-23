@@ -39,11 +39,12 @@ function records(body: unknown, stage: Stage): Record<string, unknown>[] {
         item !== null && typeof item === 'object' && !Array.isArray(item));
 }
 
-async function request(stage: Stage, path: string, options: RequestInit): Promise<unknown> {
+async function request(stage: Stage, path: string, options: RequestInit, deadline?: AbortSignal): Promise<unknown> {
     let response: Response;
     try {
+        const timeout = AbortSignal.timeout(9_000);
         response = await fetch(new URL(path, api), {
-            ...options, redirect: 'error', signal: AbortSignal.timeout(9_000),
+            ...options, redirect: 'error', signal: deadline ? AbortSignal.any([timeout, deadline]) : timeout,
         });
     } catch {
         throw new PassportRequestError(stage);
@@ -61,17 +62,21 @@ async function request(stage: Stage, path: string, options: RequestInit): Promis
     }
 }
 
-export async function fetchPassportSnapshot(itemId: string): Promise<PassportSnapshot> {
+async function passportHeaders(deadline?: AbortSignal) {
     const clientId = process.env.CLIENT_ID?.trim();
     const clientSecret = process.env.CLIENT_SECRET?.trim();
     const auth = await request('autenticação', 'auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clientId, clientSecret }),
-    }) as { apiKey?: unknown };
+    }, deadline) as { apiKey?: unknown };
     if (typeof auth?.apiKey !== 'string' || !auth.apiKey)
         throw new PassportRequestError('autenticação', 200, 'API_KEY_AUSENTE');
-    const headers = { 'X-API-KEY': auth.apiKey };
+    return { 'X-API-KEY': auth.apiKey };
+}
+
+export async function fetchPassportSnapshot(itemId: string): Promise<PassportSnapshot> {
+    const headers = await passportHeaders();
     const accountRows = records(await request('contas', `accounts?${new URLSearchParams({ itemId })}`, { headers }), 'contas');
     const accounts = await Promise.all(accountRows.flatMap((row) => {
         if (typeof row.id !== 'string' || !row.id) return [];
@@ -99,4 +104,72 @@ export async function fetchPassportSnapshot(itemId: string): Promise<PassportSna
             })];
     }));
     return { itemId, updatedAt: new Date().toISOString(), accounts };
+}
+
+export type PassportSheetRow = [
+    date: string, account: string, description: string, amount: number, currency: string,
+    category: string, status: string, source: string, accountId: string, transactionId: string, updatedAt: string,
+];
+const maxImportRows = 20_000;
+
+export async function fetchPassportArchive(itemId: string, deadline: AbortSignal): Promise<PassportSheetRow[]> {
+    const headers = await passportHeaders(deadline);
+    const archive = new Map<string, PassportSheetRow>();
+    let accountPage = 1;
+    let totalPages = 1;
+    do {
+        const params = new URLSearchParams({ itemId });
+        if (accountPage > 1) params.set('page', String(accountPage));
+        const body = await request('contas', `accounts?${params}`, { headers }, deadline) as { totalPages?: unknown };
+        if (typeof body?.totalPages === 'number' && Number.isSafeInteger(body.totalPages))
+            totalPages = body.totalPages;
+        for (const account of records(body, 'contas')) {
+            if (typeof account.id !== 'string' || !account.id)
+                throw new PassportRequestError('contas', 200, 'ID_AUSENTE');
+            await collectAccountTransactions(account, account.id, headers, deadline, archive);
+        }
+        accountPage++;
+    } while (accountPage <= totalPages);
+    return [...archive.values()].sort((left, right) => right[0].localeCompare(left[0]) ||
+        left[8].localeCompare(right[8]) || left[9].localeCompare(right[9]));
+}
+
+async function collectAccountTransactions(
+    account: Record<string, unknown>, accountId: string, headers: Record<string, string>, deadline: AbortSignal,
+    archive: Map<string, PassportSheetRow>,
+) {
+    const cursors = new Set<string>();
+    const params = new URLSearchParams({ accountId });
+    do {
+        const body = await request('lançamentos', `v2/transactions?${params}`, { headers }, deadline) as { next?: unknown };
+        for (const tx of records(body, 'lançamentos')) {
+            if (typeof tx.id !== 'string' || !tx.id || typeof tx.date !== 'string' ||
+                !/^\d{4}-\d{2}-\d{2}/.test(tx.date) || Number.isNaN(Date.parse(tx.date)) ||
+                typeof tx.amount !== 'number' || !Number.isFinite(tx.amount))
+                throw new PassportRequestError('lançamentos', 200, 'TRANSACAO_INVALIDA');
+            const updatedAt = typeof tx.updatedAt === 'string' && !Number.isNaN(Date.parse(tx.updatedAt))
+                ? new Date(tx.updatedAt).toISOString() : '';
+            const row: PassportSheetRow = [
+                tx.date.slice(0, 10), text(account.name, 'Conta'), text(tx.description, 'Lançamento'), tx.amount,
+                text(tx.currencyCode, text(account.currencyCode, 'BRL')), text(tx.category), text(tx.status),
+                'Pluggy Passport', accountId, tx.id, updatedAt,
+            ];
+            const key = JSON.stringify([accountId, tx.id]);
+            const previous = archive.get(key);
+            if (!previous || row[10] >= previous[10]) archive.set(key, row);
+            if (archive.size > maxImportRows)
+                throw new PassportRequestError('lançamentos', 200, 'LIMITE_POR_SINCRONIZACAO');
+        }
+        if (body.next === null) return;
+        const cursor = typeof body.next === 'string' && body.next.startsWith('?')
+            ? new URLSearchParams(body.next).get('after') : null;
+        if (!cursor || cursors.has(cursor))
+            throw new PassportRequestError('lançamentos', 200, 'PAGINACAO_INVALIDA');
+        cursors.add(cursor);
+        params.set('after', cursor);
+    } while (true);
+}
+
+function text(value: unknown, fallback = '') {
+    return typeof value === 'string' ? value : fallback;
 }
