@@ -21,15 +21,6 @@
       "allowedRoles": ["anonymous"]
     },
     {
-      "route": "/vite.svg",
-      "allowedRoles": ["anonymous"]
-    },
-    {
-      "route": "/api/webhooks/pluggy",
-      "methods": ["POST"],
-      "allowedRoles": ["anonymous"]
-    },
-    {
       "route": "/api/webhooks/passport/*",
       "methods": ["POST"],
       "allowedRoles": ["anonymous"]

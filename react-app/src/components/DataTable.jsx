@@ -17,7 +17,7 @@ function DataTable({ rows, months }) {
             </div>
 
             {!hasData ? (
-                <p className="muted">Envie um arquivo Excel para visualizar os dados.</p>
+                <p className="muted">Nenhum dado disponível na planilha Consolidado.</p>
             ) : (
                 <div className="table-wrapper">
                     <table>

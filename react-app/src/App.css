@@ -33,7 +33,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: 16px;
 }
 
 .brand {
@@ -47,19 +47,7 @@
     color: #111827;
     font-size: 18px;
     line-height: 1.15;
-}
-
-.logo-mark {
-    width: 42px;
-    height: 42px;
-    border-radius: 7px;
-    display: grid;
-    place-items: center;
-    background: var(--green);
-    color: #ffffff;
-    font-size: 17px;
-    font-weight: 900;
-    letter-spacing: 0;
+    white-space: nowrap;
 }
 
 .header-actions {
@@ -79,67 +67,12 @@
     gap: 10px;
 }
 
-.sync-pill {
-    display: inline-flex;
-    align-items: center;
-    height: 34px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: var(--green-soft);
-    color: var(--green-dark);
-    font-size: 12px;
-    font-weight: 800;
-}
-
 .content {
     width: calc(100% - 32px);
     margin: 0 auto;
     padding: 26px 0 56px;
 }
 
-.wallet-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(520px, 680px);
-    gap: 18px;
-    align-items: stretch;
-    margin-bottom: 18px;
-}
-
-.wallet-hero > div:first-child,
-.wallet-total {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    box-shadow: 0 3px 12px rgba(31, 41, 51, 0.05);
-}
-
-.wallet-hero > div:first-child {
-    padding: 22px 24px;
-}
-
-.wallet-totals {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-}
-
-.wallet-hero h1 {
-    margin: 5px 0 8px;
-    color: #111827;
-    font-size: 30px;
-    line-height: 1.1;
-    letter-spacing: 0;
-}
-
-.wallet-total {
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    border-top: 4px solid var(--green);
-}
-
-.wallet-total span,
 .metric-card span,
 .summary-card .label {
     color: var(--muted);
@@ -149,27 +82,11 @@
     letter-spacing: 0.04em;
 }
 
-.wallet-total strong {
-    margin-top: 7px;
-    color: #111827;
-    font-size: 29px;
-    line-height: 1;
-}
-
-.wallet-total small {
-    margin-top: 9px;
-    color: var(--muted);
-    font-size: 12px;
-}
-
 .wallet-tabs {
     display: flex;
     gap: 2px;
+    min-width: 0;
     overflow-x: auto;
-    background: #ffffff;
-    border: 1px solid var(--line);
-    border-radius: 8px 8px 0 0;
-    padding: 0 14px;
 }
 
 .wallet-tab {
@@ -485,15 +402,20 @@ summary {
     color: #111827 !important;
 }
 
+@media (max-width: 1120px) {
+    .site-header-inner {
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        padding-top: 8px;
+    }
+
+    .wallet-tabs {
+        order: 3;
+        width: 100%;
+    }
+}
+
 @media (max-width: 980px) {
-    .wallet-hero {
-        grid-template-columns: 1fr;
-    }
-
-    .wallet-totals {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .metric-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -506,34 +428,11 @@ summary {
     }
 
     .site-header-inner {
-        min-height: 76px;
-        align-items: flex-start;
-        flex-direction: column;
-        justify-content: center;
-        gap: 10px;
-        padding: 10px 0;
+        min-height: 64px;
     }
 
-    .header-actions {
-        width: 100%;
-        justify-content: space-between;
-    }
-
-    .wallet-hero h1 {
-        font-size: 25px;
-    }
-
-    .wallet-total strong {
-        font-size: 24px;
-    }
-
-    .wallet-totals {
-        grid-template-columns: 1fr;
-    }
-
-    .wallet-tabs {
-        border-radius: 8px;
-        padding: 0 8px;
+    .brand strong {
+        font-size: 15px;
     }
 
     .wallet-tab {
@@ -573,4 +472,61 @@ summary {
 
 .dividend-calendar-summary td:nth-child(n + 3) {
     color: #14532d;
+}
+
+.passport-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+#passport-title {
+    margin: 0;
+    font-size: 1.65rem;
+}
+
+.passport-chart {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+    margin: 16px 0;
+}
+
+.passport-chart h3,
+.passport-table-heading h3 {
+    margin: 0;
+}
+
+.passport-chart-canvas {
+    position: relative;
+    height: 245px;
+}
+
+.passport-status {
+    display: inline-block;
+    border-radius: 5px;
+    padding: 3px 8px;
+    background: #eef2f6;
+    color: #364152;
+    white-space: nowrap;
+}
+
+.passport-status.posted {
+    background: var(--green-soft);
+    color: #15603b;
+}
+
+.passport-status.pending {
+    background: #fff2d5;
+    color: #86530c;
+}
+
+.passport-pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
 }

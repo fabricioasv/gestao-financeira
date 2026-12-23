@@ -1,12 +1,125 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { BarElement, CategoryScale, Chart as ChartJS, Legend, LinearScale, Tooltip } from 'chart.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Bar } from 'react-chartjs-2';
+
+ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, Tooltip);
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 const timeFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 const sheetUrl = '/api/pluggy/passport/sincronizar-planilha';
+const pageSize = 25;
+const statusGroups = [
+    { id: 'POSTED', label: 'Confirmado', color: '#128249' },
+    { id: 'PENDING', label: 'Pendente', color: '#be730b' },
+    { id: 'OTHER', label: 'Outros status', color: '#738094' },
+];
+const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: { x: { stacked: true }, y: { stacked: true, ticks: { precision: 0 } } },
+    plugins: { legend: { position: 'bottom' } },
+};
+
+function statusGroup(status) {
+    return status === 'POSTED' || status === 'PENDING' ? status : 'OTHER';
+}
 
 function money(amount, currency) {
     if (amount === null) return '—';
     return amount.toLocaleString('pt-BR', { style: 'currency', currency: /^[A-Z]{3}$/.test(currency) ? currency : 'BRL' });
+}
+
+function AccountTransactions({ account }) {
+    const [filter, setFilter] = useState('');
+    const [page, setPage] = useState(0);
+    const { transactions } = account;
+    const { counts, chart } = useMemo(() => {
+        const counts = { POSTED: 0, PENDING: 0, OTHER: 0 };
+        const periods = new Map();
+        for (const transaction of transactions) {
+            const month = transaction.date.slice(0, 7);
+            const group = statusGroup(transaction.status);
+            counts[group]++;
+            const monthCounts = periods.get(month) ?? { POSTED: 0, PENDING: 0, OTHER: 0 };
+            monthCounts[group]++;
+            periods.set(month, monthCounts);
+        }
+        const months = [...periods.keys()].sort().slice(-12);
+        return {
+            counts,
+            chart: {
+                labels: months.map((month) => `${month.slice(5)}/${month.slice(0, 4)}`),
+                datasets: statusGroups.filter(({ id }) => months.some((month) => periods.get(month)[id]))
+                    .map(({ id, label, color }) => ({
+                        label, backgroundColor: color, data: months.map((month) => periods.get(month)[id]),
+                    })),
+            },
+        };
+    }, [transactions]);
+    const filtered = filter ? transactions.filter((entry) => statusGroup(entry.status) === filter) : transactions;
+    const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1));
+    const start = currentPage * pageSize;
+    return (
+        <>
+            <div className="passport-metrics">
+                <div className="metric-card"><span>Saldo informado</span><strong>{money(account.balance, account.currencyCode)}</strong></div>
+                <div className="metric-card"><span>Lançamentos confirmados</span><strong>{counts.POSTED}</strong></div>
+                <div className="metric-card"><span>Lançamentos pendentes</span><strong>{counts.PENDING}</strong></div>
+            </div>
+            {transactions.length > 0 && (
+                <section className="passport-chart" aria-labelledby="passport-chart-title">
+                    <h3 id="passport-chart-title">Lançamentos por mês</h3>
+                    <p className="muted small">Quantidade por status nos últimos 12 meses com lançamentos.</p>
+                    <div className="passport-chart-canvas">
+                        <Bar data={chart} options={chartOptions} aria-label="Quantidade de lançamentos por mês e status"
+                            fallbackContent="Os lançamentos por status estão disponíveis na tabela abaixo." />
+                    </div>
+                </section>
+            )}
+            <div className="panel-header passport-table-heading">
+                <h3>Lançamentos da conta</h3>
+                <label>
+                    Status{' '}
+                    <select className="select" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(0); }}>
+                        <option value="">Todos</option>
+                        {statusGroups.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                    </select>
+                </label>
+            </div>
+            {filtered.length === 0 ? <p>Nenhum lançamento para este filtro.</p> : (
+                <>
+                    <div className="table-wrapper">
+                        <table aria-label="Lançamentos da conta">
+                            <thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Categoria</th>
+                                <th scope="col">Status</th><th scope="col">Valor</th></tr></thead>
+                            <tbody>
+                                {filtered.slice(start, start + pageSize).map((transaction) => (
+                                    <tr key={transaction.id}>
+                                        <td>{dateFormat.format(new Date(transaction.date))}</td>
+                                        <td>{transaction.description}</td>
+                                        <td>{transaction.category || '—'}</td>
+                                        <td><span className={`passport-status ${statusGroup(transaction.status).toLowerCase()}`}>
+                                            {statusGroups.find(({ id }) => id === transaction.status)?.label || transaction.status || 'Sem status'}
+                                        </span></td>
+                                        <td>{money(transaction.amount, transaction.currencyCode)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    {filtered.length > pageSize && (
+                        <div className="passport-pagination">
+                            <button type="button" className="btn outline" disabled={currentPage === 0}
+                                onClick={() => setPage(currentPage - 1)}>Anterior</button>
+                            <span className="muted small">{start + 1}–{Math.min(start + pageSize, filtered.length)} de {filtered.length}</span>
+                            <button type="button" className="btn outline" disabled={start + pageSize >= filtered.length}
+                                onClick={() => setPage(currentPage + 1)}>Próxima</button>
+                        </div>
+                    )}
+                </>
+            )}
+        </>
+    );
 }
 
 export function PassportOverview() {
@@ -69,6 +182,7 @@ export function PassportOverview() {
             }
             setSync({ result });
             if (result.lastSyncedAt) setSheetStatus({ lastSyncedAt: result.lastSyncedAt });
+            load('GET');
         } catch (error) {
             setSync({ error: error.message });
         }
@@ -79,7 +193,7 @@ export function PassportOverview() {
         <section className="panel" aria-labelledby="passport-title">
             <div className="panel-header">
                 <div>
-                    <h3 id="passport-title">Open Finance</h3>
+                    <h1 id="passport-title">Open Finance</h1>
                     {data && <p className="muted small">Consultado em {timeFormat.format(new Date(data.updatedAt))}</p>}
                     <p className="muted small">
                         {sheetStatus?.lastSyncedAt
@@ -118,24 +232,7 @@ export function PassportOverview() {
                             ))}
                         </select>
                     </label>
-                    <p>Saldo informado <strong>{money(account.balance, account.currencyCode)}</strong></p>
-                    {account.transactions.length === 0 ? <p>Nenhum lançamento disponível.</p> : (
-                        <div className="table-wrapper">
-                            <table>
-                                <caption>Até 30 lançamentos recentes da conta</caption>
-                                <thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Valor</th></tr></thead>
-                                <tbody>
-                                    {account.transactions.map((transaction) => (
-                                        <tr key={transaction.id}>
-                                            <td>{dateFormat.format(new Date(transaction.date))}</td>
-                                            <td>{transaction.description}</td>
-                                            <td>{money(transaction.amount, transaction.currencyCode)}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
+                    <AccountTransactions key={account.id} account={account} />
                 </>
             )}
         </section>

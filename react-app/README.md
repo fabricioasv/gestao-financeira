@@ -18,11 +18,11 @@ Use Node.js 22 e Azure Functions Core Tools 4.
 3. Em `react-app/`, execute `npm ci` e `npm run dev`. O Vite encaminha
    as chamadas `/api` para a API local.
 
-## Publicação e troca de hospedagem
+## Publicação
 
 1. Crie um Azure Static Web App com a API gerenciada. Na configuração de
-   produção do recurso, defina `PLUGGY_SHEETS_READ_URL` com o valor usado
-   hoje pela Function App.
+   produção do recurso, defina `PLUGGY_SHEETS_READ_URL` com a URL do
+   Google Apps Script de leitura.
 2. Configure o secret `AZURE_STATIC_WEB_APPS_API_TOKEN_BRAVE_ISLAND_01C8CDF0F`
    com o token de implantação do Static Web App no GitHub. O
    [workflow do Azure](../.github/workflows/azure-static-web-apps-brave-island-01c8cdf0f.yml)
@@ -32,9 +32,6 @@ Use Node.js 22 e Azure Functions Core Tools 4.
 3. No domínio do Static Web App, entre com uma conta com a função
    `finance_owner` e valide `/api/health`,
    `/api/sheets/proventos` e o carregamento da tela de Proventos.
-   Depois de validar o novo endereço e migrar o domínio personalizado,
-   se houver, desative os recursos antigos `wa-gestao-financeira` e
-   `fa-gestao-financeira`.
 
 ## Pluggy Passport
 
@@ -43,9 +40,11 @@ configure `CLIENT_ID`, `CLIENT_SECRET` e `PLUGGY_ITEM_ID` no ambiente
 **Production** do Static Web App. Em desenvolvimento, use o bloco `Values`
 de `api/local.settings.json`. As credenciais são usadas somente pela API.
 
-**Lançamentos → Open Finance** mostra os saldos e até 30 lançamentos
-recentes por conta. O botão **Atualizar do Passport** relê os dados no
-servidor. O Passport continua responsável por atualizar os dados no banco.
+O menu **Open Finance** mostra os saldos, a distribuição mensal por status
+e o histórico por conta. O servidor reúne os lançamentos sincronizados na
+planilha com os recentes do Passport. O botão **Atualizar do Passport**
+relê os dados no servidor. O Passport continua responsável por atualizar
+os dados no banco.
 
 ### Sincronizar com a Consolidado
 
@@ -60,7 +59,7 @@ servidor. O Passport continua responsável por atualizar os dados no banco.
 3. No Azure Static Web App, configure `PLUGGY_SHEETS_WRITE_URL` com a URL
    `/exec` do script e `PLUGGY_SHEETS_WRITE_SECRET` com o mesmo segredo.
    Guarde ambos no ambiente do servidor, fora do navegador e do Git.
-4. Em **Lançamentos → Open Finance**, clique em **Sincronizar com a planilha**.
+4. Em **Open Finance**, clique em **Sincronizar com a planilha**.
    O servidor percorre o histórico disponível e grava na aba **Open Finance**
    da Consolidado. O resultado conta registros novos, atualizados e iguais.
 
@@ -96,26 +95,8 @@ a linha novamente. O saldo informado pelo banco continua vindo do Passport.
 
 O painel publicado abre uma tela **Entrar com GitHub**. No gerenciamento de
 funções do Static Web App, convide a conta do GitHub com a função
-`finance_owner` para liberar o painel e as rotas de leitura. O webhook da
-Pluggy recebe notificações de servidor autenticadas pela assinatura.
+`finance_owner` para liberar o painel e as rotas de leitura.
 
 Para testar o login localmente, use o emulador do Azure Static Web Apps e
 atribua `finance_owner` na tela de login simulada. O Vite sozinho serve o
 frontend para desenvolvimento e encaminha as chamadas à API local.
-
-### Webhook assinado de aplicações do Dashboard
-
-1. No Dashboard da Pluggy, abra **Applications → Configure → Webhooks** e
-   gere o segredo de assinatura da aplicação. Defina o valor completo,
-   incluindo `whsec_`, em `PLUGGY_WEBHOOK_SIGNING_SECRET` no ambiente da API.
-   No desenvolvimento local, use o bloco `Values` de `api/local.settings.json`.
-2. Após publicar, cadastre `https://<domínio-do-app>/api/webhooks/pluggy` no
-   Dashboard para `item/created`, `item/updated` e `item/error`. A Pluggy
-   chama a URL por HTTPS e envia a assinatura em `X-Pluggy-Signature`.
-3. Confira o histórico de entregas no Dashboard. Uma entrega assinada e
-   válida recebe HTTP 200 com `{ "received": true }`.
-
-A rota registra os identificadores do evento e da conexão e, em caso de
-erro, o código da Pluggy. Ela confirma a entrega sem consultar a API da
-Pluggy. Uma rotina futura de sincronização deve tratar `eventId` como
-chave de idempotência, pois a Pluggy pode reenviar notificações.

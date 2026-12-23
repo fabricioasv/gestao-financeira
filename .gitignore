@@ -20,44 +20,13 @@ dist-ssr
 *.local
 
 # =============================================================================
-# .NET / Azure Functions
+# Azure Functions
 # =============================================================================
 
-# Build results
-bin/
-obj/
+# Deployment output
 out/
-
-# NuGet
-*.nupkg
-*.snupkg
-.nuget/
-packages/
-
-# User-specific files
-*.user
-*.userosscache
-*.suo
-*.rsuser
-
-# Build results of an individual project
-[Dd]ebug/
-[Rr]elease/
-x64/
-x86/
-[Ww][Ii][Nn]32/
-[Aa][Rr][Mm]/
-[Aa][Rr][Mm]64/
-bld/
-[Bb]in/
-[Oo]bj/
-[Ll]og/
-[Ll]ogs/
-
-# Visual Studio
-.vs/
-*.sln.docstates
-*.csproj.user
+/api/bin/
+/api/obj/
 
 # Azure Functions
 local.settings.json
@@ -68,10 +37,6 @@ __queuestorage__/
 __tablestorage__/
 __azurite_db_*.json
 
-# Rider
-.idea/
-*.sln.iml
-
 # =============================================================================
 # Editor directories and files
 # =============================================================================
@@ -81,11 +46,7 @@ __azurite_db_*.json
 !.vscode/launch.json
 !.vscode/tasks.json
 .idea
-.DS_Store
-*.ntvs*
-*.njsproj
 *.sw?
-Thumbs.db
 
 # =============================================================================
 # OS generated files

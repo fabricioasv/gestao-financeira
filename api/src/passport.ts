@@ -1,7 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { app, type HttpRequest, type InvocationContext } from '@azure/functions';
-import { errorResponse, readPrincipal } from './pluggy.js';
-import { readBody } from './pluggyWebhook.js';
+import { app, type HttpRequest, type HttpResponseInit, type InvocationContext } from '@azure/functions';
 import { fetchPassportArchive, fetchPassportSnapshot, PassportRequestError, type PassportSnapshot } from './passportData.js';
 import { readSnapshot, writeSnapshot } from './passportSnapshot.js';
 import { PassportSheetError, sheetWriter } from './passportSheets.js';
@@ -12,9 +10,54 @@ const refreshEvents = new Set(['item/created', 'item/updated', 'item/error', 'it
     'transactions/created', 'transactions/updated', 'transactions/deleted']);
 const maxSnapshotAge = 5 * 60 * 1_000;
 
+const noStore = { 'Cache-Control': 'no-store' };
+
+function errorResponse(status: number, error: string): HttpResponseInit {
+    return { status, headers: noStore, jsonBody: { error } };
+}
+
+function readPrincipal(request: HttpRequest) {
+    const header = request.headers.get('x-ms-client-principal');
+    if (!header) return null;
+    try {
+        const principal: { userId?: unknown; userRoles?: unknown } | null =
+            JSON.parse(Buffer.from(header, 'base64').toString('utf8'));
+        return typeof principal?.userId === 'string' && principal.userId.trim()
+            ? { userId: principal.userId, roles: Array.isArray(principal.userRoles) ? principal.userRoles : [] }
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+const maxBodyBytes = 64 * 1024;
+
+async function readBody(request: HttpRequest) {
+    if (Number(request.headers.get('Content-Length')) > maxBodyBytes) return null;
+    const reader = request.body?.getReader();
+    if (!reader) return Buffer.alloc(0);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+        while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) return Buffer.concat(chunks, size);
+            size += chunk.value.length;
+            if (size > maxBodyBytes) {
+                await reader.cancel();
+                return null;
+            }
+            chunks.push(chunk.value);
+        }
+    } finally {
+        reader.releaseLock();
+    }
+}
+
 function response({ updatedAt, accounts }: PassportSnapshot, rows: Record<string, unknown>[]) {
     const bypassed = new Map<string, Set<string>>();
     const aliases = new Map<string, string>();
+    const history = new Map<string, Map<string, PassportSnapshot['accounts'][number]['transactions'][number]>>();
     for (const row of rows) {
         const accountId = row['ID da conta'];
         const transactionId = row['ID da transação'];
@@ -30,12 +73,39 @@ function response({ updatedAt, accounts }: PassportSnapshot, rows: Record<string
         const alias = row['Apelido da conta'];
         if (typeof alias === 'string' && alias.trim() && !aliases.has(accountId))
             aliases.set(accountId, alias.trim());
+        const date = row.Data;
+        const amount = row.Valor;
+        if (typeof transactionId !== 'string' || typeof date !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}/.test(date) || !Number.isFinite(Date.parse(date)) ||
+            typeof amount !== 'number' || !Number.isFinite(amount)) continue;
+        const transactions = history.get(accountId) ?? new Map();
+        transactions.set(transactionId, {
+            id: transactionId, date, amount,
+            description: typeof row.Descrição === 'string' ? row.Descrição : 'Lançamento',
+            currencyCode: typeof row.Moeda === 'string' ? row.Moeda : 'BRL',
+            status: typeof row.Status === 'string' ? row.Status : '',
+            category: typeof row.Categoria === 'string' ? row.Categoria : '',
+        });
+        history.set(accountId, transactions);
     }
-    return { headers: { 'Cache-Control': 'no-store' }, jsonBody: { updatedAt, accounts: accounts.map((account) => ({
-        ...account,
-        name: aliases.get(account.id) ?? account.name,
-        transactions: account.transactions.filter(({ id }) => !bypassed.get(account.id)?.has(id)),
-    })) } };
+    const visible = accounts.map((account) => {
+        const transactions = history.get(account.id) ?? new Map();
+        for (const recent of account.transactions) {
+            const saved = transactions.get(recent.id);
+            transactions.set(recent.id, {
+                ...recent,
+                status: recent.status || saved?.status,
+                category: recent.category || saved?.category,
+            });
+        }
+        return {
+            ...account,
+            name: aliases.get(account.id) ?? account.name,
+            transactions: [...transactions.values()].filter(({ id }) => !bypassed.get(account.id)?.has(id))
+                .sort((a, b) => Date.parse(b.date) - Date.parse(a.date)),
+        };
+    });
+    return { headers: { 'Cache-Control': 'no-store' }, jsonBody: { updatedAt, accounts: visible } };
 }
 
 function passportAccessError(request: HttpRequest) {

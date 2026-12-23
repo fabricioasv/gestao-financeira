@@ -15,6 +15,8 @@ interface Transaction {
     date: string;
     amount: number;
     currencyCode: string;
+    status?: string;
+    category?: string;
 }
 
 export interface PassportSnapshot {
@@ -97,6 +99,8 @@ export async function fetchPassportSnapshot(itemId: string): Promise<PassportSna
                         id: tx.id, date: tx.date, amount: tx.amount,
                         description: typeof tx.description === 'string' ? tx.description : 'Lançamento',
                         currencyCode: typeof tx.currencyCode === 'string' ? tx.currencyCode : account.currencyCode,
+                        status: text(tx.status),
+                        category: text(tx.category),
                     });
                 }
                 return { ...account, transactions: [...transactions.values()]
