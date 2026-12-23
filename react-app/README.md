@@ -71,6 +71,13 @@ versão na mesma implantação para preservar a URL `/exec`.
 A chave de uma linha é o par **ID da conta + ID da transação**. Se o Passport
 deixar de retornar um lançamento, a linha já registrada continua no histórico.
 
+As colunas **Apelido da conta** e **Bypass** são preenchidas manualmente e
+preservadas pela sincronização. O Open Finance usa o primeiro apelido
+preenchido, na ordem da planilha, entre as linhas incluídas da conta.
+Preencha **Bypass** com `TRUE` para excluir a linha das leituras e dos totais
+calculados pelo Gestão Financeira. Limpe a célula ou use `FALSE` para incluir
+a linha novamente. O saldo informado pelo banco continua vindo do Passport.
+
 ### Webhook do Passport
 
 1. Gere um token aleatório de 32 bytes, por exemplo com

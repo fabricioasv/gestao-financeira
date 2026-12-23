@@ -25,7 +25,11 @@ const decimalColumns = new Set([
     'R$ Alvo Neto', 'R$ Alvo 12%', 'R$ Base p/ PT', 'Desvio PL Proj.', 'Div. Proj.', 'Luc. x Cotação',
 ]);
 
-async function readSheet(sheet: string) {
+export function isBypassed(value: unknown) {
+    return value === true || (typeof value === 'string' && value.trim().toUpperCase() === 'TRUE');
+}
+
+export async function readSheet(sheet: string) {
     const base = process.env.PLUGGY_SHEETS_READ_URL?.trim() || process.env.GoogleAppsScriptUrl?.trim();
     if (!base) throw new Error('PLUGGY_SHEETS_READ_URL não configurada.');
     const url = new URL(base);
@@ -38,6 +42,14 @@ async function readSheet(sheet: string) {
     } catch {
         throw new Error('O Google Apps Script retornou uma resposta que não é JSON.');
     }
+}
+
+function visibleRows(data: unknown) {
+    return Array.isArray(data) ? data.filter((row) => !isBypassed(row?.Bypass)) : data;
+}
+
+function visibleBody(body: string, data: unknown, visible: unknown) {
+    return Array.isArray(data) && Array.isArray(visible) && data.length !== visible.length ? JSON.stringify(visible) : body;
 }
 
 function formatDecimal(value: unknown): unknown {
@@ -92,7 +104,8 @@ function sheetError(error: unknown, context: InvocationContext, sheet: string) {
 async function getSheet(sheet: string, context: InvocationContext, format = false): Promise<HttpResponseInit> {
     try {
         const { body, data } = await readSheet(sheet);
-        return { headers: jsonHeaders, body: format ? JSON.stringify(formatStocks(data)) : body };
+        const visible = visibleRows(data);
+        return { headers: jsonHeaders, body: format ? JSON.stringify(formatStocks(visible)) : visibleBody(body, data, visible) };
     } catch (error) {
         return { status: 500, headers: jsonHeaders, jsonBody: sheetError(error, context, sheet) };
     }
@@ -121,7 +134,7 @@ app.http('GetAllSheets', {
         const entries: string[] = [];
         for (const sheet of availableSheets) {
             const body = await readSheet(sheet).then(
-                (result) => result.body,
+                ({ body, data }) => visibleBody(body, data, visibleRows(data)),
                 (error: unknown) => JSON.stringify(sheetError(error, context, sheet)),
             );
             entries.push(`${JSON.stringify(sheet)}:${body}`);

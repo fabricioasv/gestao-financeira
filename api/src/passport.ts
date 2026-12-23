@@ -5,14 +5,37 @@ import { readBody } from './pluggyWebhook.js';
 import { fetchPassportArchive, fetchPassportSnapshot, PassportRequestError, type PassportSnapshot } from './passportData.js';
 import { readSnapshot, writeSnapshot } from './passportSnapshot.js';
 import { PassportSheetError, sheetWriter } from './passportSheets.js';
+import { isBypassed, readSheet } from './sheets.js';
 
 const itemPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const refreshEvents = new Set(['item/created', 'item/updated', 'item/error', 'item/deleted',
     'transactions/created', 'transactions/updated', 'transactions/deleted']);
 const maxSnapshotAge = 5 * 60 * 1_000;
 
-function response({ updatedAt, accounts }: PassportSnapshot) {
-    return { headers: { 'Cache-Control': 'no-store' }, jsonBody: { updatedAt, accounts } };
+function response({ updatedAt, accounts }: PassportSnapshot, rows: Record<string, unknown>[]) {
+    const bypassed = new Map<string, Set<string>>();
+    const aliases = new Map<string, string>();
+    for (const row of rows) {
+        const accountId = row['ID da conta'];
+        const transactionId = row['ID da transação'];
+        if (typeof accountId !== 'string') continue;
+        if (isBypassed(row.Bypass)) {
+            if (typeof transactionId === 'string') {
+                const ids = bypassed.get(accountId) ?? new Set<string>();
+                ids.add(transactionId);
+                bypassed.set(accountId, ids);
+            }
+            continue;
+        }
+        const alias = row['Apelido da conta'];
+        if (typeof alias === 'string' && alias.trim() && !aliases.has(accountId))
+            aliases.set(accountId, alias.trim());
+    }
+    return { headers: { 'Cache-Control': 'no-store' }, jsonBody: { updatedAt, accounts: accounts.map((account) => ({
+        ...account,
+        name: aliases.get(account.id) ?? account.name,
+        transactions: account.transactions.filter(({ id }) => !bypassed.get(account.id)?.has(id)),
+    })) } };
 }
 
 function passportAccessError(request: HttpRequest) {
@@ -36,6 +59,16 @@ async function servePassport(request: HttpRequest, context: InvocationContext) {
     if (accessError) return accessError;
     const itemId = configuredItem();
     if (!itemId) return errorResponse(503, 'Configure CLIENT_ID, CLIENT_SECRET e PLUGGY_ITEM_ID do Passport no servidor.');
+    let sheetRows: Record<string, unknown>[];
+    try {
+        const { data } = await readSheet('Open Finance');
+        if (!Array.isArray(data) || data.some((row) => !row || typeof row !== 'object' || Array.isArray(row)))
+            throw new Error('Formato inválido da aba Open Finance.');
+        sheetRows = data;
+    } catch {
+        context.warn('Não foi possível consultar as exclusões da aba Open Finance.');
+        return errorResponse(502, 'Não foi possível consultar os lançamentos marcados como Bypass na Consolidado.');
+    }
     try {
         const saved = await readSnapshot().catch(() => {
             context.warn('Armazenamento do Passport indisponível. Consultando a Pluggy diretamente.');
@@ -44,13 +77,13 @@ async function servePassport(request: HttpRequest, context: InvocationContext) {
         const snapshot = saved?.snapshot;
         const age = snapshot ? Date.now() - Date.parse(snapshot.updatedAt) : Infinity;
         if (request.method === 'GET' && saved && !saved.dirty && snapshot?.itemId === itemId && age < maxSnapshotAge)
-            return response(snapshot);
+            return response(snapshot, sheetRows);
 
         const updated = await fetchPassportSnapshot(itemId);
         if (saved) await writeSnapshot(saved, updated, false).catch(() => {
             context.warn('Não foi possível salvar a cópia do Passport.');
         });
-        return response(updated);
+        return response(updated, sheetRows);
     } catch (error) {
         if (error instanceof PassportRequestError) {
             context.warn(error.message);
