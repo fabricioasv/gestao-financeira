@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { app, type HttpRequest } from '@azure/functions';
+import { app, type HttpRequest, type InvocationContext } from '@azure/functions';
 import { errorResponse, readPrincipal } from './pluggy.js';
 import { readBody } from './pluggyWebhook.js';
-import { fetchPassportSnapshot, type PassportSnapshot } from './passportData.js';
+import { fetchPassportSnapshot, PassportRequestError, type PassportSnapshot } from './passportData.js';
 import { readSnapshot, writeSnapshot } from './passportSnapshot.js';
 
 const itemPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -14,7 +14,7 @@ function response({ updatedAt, accounts }: PassportSnapshot) {
     return { headers: { 'Cache-Control': 'no-store' }, jsonBody: { updatedAt, accounts } };
 }
 
-async function servePassport(request: HttpRequest) {
+async function servePassport(request: HttpRequest, context: InvocationContext) {
     const principal = readPrincipal(request);
     if (!principal) return errorResponse(401, 'Entre para consultar o Open Finance.');
     if (!principal.roles.includes('finance_owner'))
@@ -22,20 +22,30 @@ async function servePassport(request: HttpRequest) {
     if (request.headers.get('Sec-Fetch-Site') === 'cross-site')
         return errorResponse(403, 'Abra o Open Finance pelo aplicativo.');
 
-    const itemId = process.env.PLUGGY_ITEM_ID;
+    const itemId = process.env.PLUGGY_ITEM_ID?.trim();
     if (!itemId || !itemPattern.test(itemId) || !process.env.CLIENT_ID?.trim() || !process.env.CLIENT_SECRET?.trim())
         return errorResponse(503, 'Configure CLIENT_ID, CLIENT_SECRET e PLUGGY_ITEM_ID do Passport no servidor.');
     try {
-        const saved = await readSnapshot();
+        const saved = await readSnapshot().catch(() => {
+            context.warn('Armazenamento do Passport indisponível. Consultando a Pluggy diretamente.');
+            return null;
+        });
         const snapshot = saved?.snapshot;
         const age = snapshot ? Date.now() - Date.parse(snapshot.updatedAt) : Infinity;
         if (request.method === 'GET' && saved && !saved.dirty && snapshot?.itemId === itemId && age < maxSnapshotAge)
             return response(snapshot);
 
         const updated = await fetchPassportSnapshot(itemId);
-        if (saved) await writeSnapshot(saved, updated, false);
+        if (saved) await writeSnapshot(saved, updated, false).catch(() => {
+            context.warn('Não foi possível salvar a cópia do Passport.');
+        });
         return response(updated);
-    } catch {
+    } catch (error) {
+        if (error instanceof PassportRequestError) {
+            context.warn(error.message);
+            return errorResponse(502, error.message);
+        }
+        context.warn('Falha inesperada ao consultar o Passport.');
         return errorResponse(502, 'Não foi possível consultar o Pluggy Passport. Confira a conexão no Passport e tente novamente.');
     }
 }

@@ -23,31 +23,56 @@ export interface PassportSnapshot {
     accounts: Array<Account & { transactions: Transaction[] }>;
 }
 
-function records(body: unknown): Record<string, unknown>[] {
+type Stage = 'autenticação' | 'contas' | 'lançamentos';
+
+export class PassportRequestError extends Error {
+    constructor(readonly stage: Stage, readonly status?: number, readonly code?: string) {
+        const detail = status === undefined ? 'sem resposta' : `HTTP ${status}`;
+        super(`O Passport falhou na etapa de ${stage} (${detail}${code ? `, ${code}` : ''}).`);
+    }
+}
+
+function records(body: unknown, stage: Stage): Record<string, unknown>[] {
     const results = (body as { results?: unknown })?.results;
-    if (!Array.isArray(results)) throw new Error('Resposta inesperada do Passport.');
+    if (!Array.isArray(results)) throw new PassportRequestError(stage, 200, 'RESPOSTA_INVALIDA');
     return results.filter((item): item is Record<string, unknown> =>
         item !== null && typeof item === 'object' && !Array.isArray(item));
 }
 
-async function request(path: string, options: RequestInit): Promise<unknown> {
-    const response = await fetch(new URL(path, api), {
-        ...options, redirect: 'error', signal: AbortSignal.timeout(9_000),
-    });
-    if (!response.ok) throw new Error(`Passport HTTP ${response.status}.`);
-    return response.json();
+async function request(stage: Stage, path: string, options: RequestInit): Promise<unknown> {
+    let response: Response;
+    try {
+        response = await fetch(new URL(path, api), {
+            ...options, redirect: 'error', signal: AbortSignal.timeout(9_000),
+        });
+    } catch {
+        throw new PassportRequestError(stage);
+    }
+    if (!response.ok) {
+        const body = await response.json().catch(() => null) as { code?: unknown; codeDescription?: unknown } | null;
+        const value = body?.codeDescription ?? body?.code;
+        const code = typeof value === 'string' && /^[A-Z0-9_]{1,80}$/.test(value) ? value : undefined;
+        throw new PassportRequestError(stage, response.status, code);
+    }
+    try {
+        return await response.json();
+    } catch {
+        throw new PassportRequestError(stage, response.status, 'RESPOSTA_INVALIDA');
+    }
 }
 
 export async function fetchPassportSnapshot(itemId: string): Promise<PassportSnapshot> {
-    const { CLIENT_ID: clientId, CLIENT_SECRET: clientSecret } = process.env;
-    const auth = await request('auth', {
+    const clientId = process.env.CLIENT_ID?.trim();
+    const clientSecret = process.env.CLIENT_SECRET?.trim();
+    const auth = await request('autenticação', 'auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ clientId, clientSecret }),
     }) as { apiKey?: unknown };
-    if (typeof auth?.apiKey !== 'string' || !auth.apiKey) throw new Error('Chave do Passport ausente.');
+    if (typeof auth?.apiKey !== 'string' || !auth.apiKey)
+        throw new PassportRequestError('autenticação', 200, 'API_KEY_AUSENTE');
     const headers = { 'X-API-KEY': auth.apiKey };
-    const accountRows = records(await request(`accounts?${new URLSearchParams({ itemId })}`, { headers }));
+    const accountRows = records(await request('contas', `accounts?${new URLSearchParams({ itemId })}`, { headers }), 'contas');
     const accounts = await Promise.all(accountRows.flatMap((row) => {
         if (typeof row.id !== 'string' || !row.id) return [];
         const account: Account = {
@@ -57,10 +82,10 @@ export async function fetchPassportSnapshot(itemId: string): Promise<PassportSna
             balance: typeof row.balance === 'number' && Number.isFinite(row.balance) ? row.balance : null,
             currencyCode: typeof row.currencyCode === 'string' ? row.currencyCode : 'BRL',
         };
-        return [request(`v2/transactions?${new URLSearchParams({ accountId: account.id })}`, { headers })
+        return [request('lançamentos', `v2/transactions?${new URLSearchParams({ accountId: account.id })}`, { headers })
             .then((body) => {
                 const transactions = new Map<string, Transaction>();
-                for (const tx of records(body)) {
+                for (const tx of records(body, 'lançamentos')) {
                     if (typeof tx.id !== 'string' || typeof tx.date !== 'string' || Number.isNaN(Date.parse(tx.date)) ||
                         typeof tx.amount !== 'number' || !Number.isFinite(tx.amount)) continue;
                     transactions.set(tx.id, {
