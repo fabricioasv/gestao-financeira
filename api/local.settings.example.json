@@ -3,10 +3,11 @@
   "Values": {
     "AzureWebJobsStorage": "UseDevelopmentStorage=true",
     "FUNCTIONS_WORKER_RUNTIME": "node",
+    "LOCAL_FINANCE_OWNER_BYPASS": "",
     "PLUGGY_SHEETS_READ_URL": "https://script.google.com/macros/s/SEU_DEPLOYMENT/exec",
     "CLIENT_ID": "",
     "CLIENT_SECRET": "",
-    "PLUGGY_ITEM_ID": "",
+    "PLUGGY_ITEM_IDS": "",
     "PLUGGY_SHEETS_WRITE_URL": "",
     "PLUGGY_SHEETS_WRITE_SECRET": "",
     "PLUGGY_PASSPORT_WEBHOOK_TOKEN": "",

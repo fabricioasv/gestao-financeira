@@ -6,6 +6,8 @@ ChartJS.register(BarElement, CategoryScale, Legend, LinearScale, Tooltip);
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
 const timeFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const monthKeyFormat = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+const monthLabelFormat = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const sheetUrl = '/api/pluggy/passport/sincronizar-planilha';
 const pageSize = 25;
 const statusGroups = [
@@ -27,6 +29,65 @@ function statusGroup(status) {
 function money(amount, currency) {
     if (amount === null) return '—';
     return amount.toLocaleString('pt-BR', { style: 'currency', currency: /^[A-Z]{3}$/.test(currency) ? currency : 'BRL' });
+}
+
+function MonthlyCashFlow({ account }) {
+    const currentMonth = monthKeyFormat.format(new Date());
+    const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+    const [selectedCurrency, setSelectedCurrency] = useState(account.currencyCode);
+    const months = [...new Set([currentMonth, ...account.transactions.map(({ date }) => date.slice(0, 7))])].sort().reverse();
+    const month = months.includes(selectedMonth) ? selectedMonth : currentMonth;
+    const movements = account.transactions.filter(({ date }) => date.startsWith(month));
+    const currencies = [...new Set(movements.map(({ currencyCode }) => currencyCode))].sort();
+    const currency = currencies.includes(selectedCurrency) ? selectedCurrency : currencies[0] ?? account.currencyCode;
+    const totals = { DEBIT: 0, CREDIT: 0 };
+    for (const transaction of movements) {
+        if (transaction.currencyCode !== currency) continue;
+        // O valor positivo representa débito no cartão e crédito na conta bancária.
+        const isDebit = account.type === 'CREDIT' ? transaction.amount > 0 : transaction.amount < 0;
+        const direction = transaction.direction ?? (isDebit ? 'DEBIT' : 'CREDIT');
+        totals[direction] += Math.abs(transaction.amount);
+    }
+    const data = {
+        labels: ['Débitos', 'Créditos'],
+        datasets: [{ data: [totals.DEBIT, totals.CREDIT], backgroundColor: ['#b64140', '#128249'], borderRadius: 5, maxBarThickness: 84 }],
+    };
+    const options = {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, ticks: { callback: (value) => money(value, currency) } } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: ({ parsed }) => money(parsed.y, currency) } } },
+    };
+    return (
+        <section className="passport-chart" aria-labelledby="passport-cash-flow-title">
+            <div className="panel-header">
+                <h3 id="passport-cash-flow-title">Débitos e créditos no mês</h3>
+                <div className="passport-actions">
+                    <label>Mês{' '}
+                        <select className="select" value={month} onChange={(event) => setSelectedMonth(event.target.value)}>
+                            {months.map((key) => <option key={key} value={key}>{monthLabelFormat.format(new Date(`${key}-01`))}</option>)}
+                        </select>
+                    </label>
+                    {currencies.length > 1 && (
+                        <label>Moeda{' '}
+                            <select className="select" value={currency} onChange={(event) => setSelectedCurrency(event.target.value)}>
+                                {currencies.map((code) => <option key={code} value={code}>{code}</option>)}
+                            </select>
+                        </label>
+                    )}
+                </div>
+            </div>
+            {movements.length === 0 ? <p className="muted small">Nenhum lançamento nesse mês.</p> : (
+                <>
+                    <p className="muted small">Débitos <strong>{money(totals.DEBIT, currency)}</strong>
+                        {' · '}Créditos <strong>{money(totals.CREDIT, currency)}</strong></p>
+                    <div className="passport-chart-canvas">
+                        <Bar data={data} options={options} aria-label="Totais mensais de débitos e créditos" />
+                    </div>
+                </>
+            )}
+        </section>
+    );
 }
 
 function AccountTransactions({ account }) {
@@ -66,6 +127,7 @@ function AccountTransactions({ account }) {
                 <div className="metric-card"><span>Lançamentos confirmados</span><strong>{counts.POSTED}</strong></div>
                 <div className="metric-card"><span>Lançamentos pendentes</span><strong>{counts.PENDING}</strong></div>
             </div>
+            <MonthlyCashFlow account={account} />
             {transactions.length > 0 && (
                 <section className="passport-chart" aria-labelledby="passport-chart-title">
                     <h3 id="passport-chart-title">Lançamentos por mês</h3>

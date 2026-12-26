@@ -18,6 +18,12 @@ Use Node.js 22 e Azure Functions Core Tools 4.
 3. Em `react-app/`, execute `npm ci` e `npm run dev`. O Vite encaminha
    as chamadas `/api` para a API local.
 
+Para abrir o Open Finance diretamente no Vite, defina
+`LOCAL_FINANCE_OWNER_BYPASS` no bloco `Values` de
+`api/local.settings.json` com uma chave aleatória de 32 a 128 caracteres
+ASCII e reinicie os dois processos. O proxy do Vite envia a chave somente
+à API local. No Azure, o acesso continua exigindo a função `finance_owner`.
+
 ## Publicação
 
 1. Crie um Azure Static Web App com a API gerenciada. Na configuração de
@@ -35,10 +41,18 @@ Use Node.js 22 e Azure Functions Core Tools 4.
 
 ## Pluggy Passport
 
-Conecte o banco no Passport, selecione a conexão em **Conexões na API** e
-configure `CLIENT_ID`, `CLIENT_SECRET` e `PLUGGY_ITEM_ID` no ambiente
-**Production** do Static Web App. Em desenvolvimento, use o bloco `Values`
-de `api/local.settings.json`. As credenciais são usadas somente pela API.
+No Passport, marque as conexões que o aplicativo pode consultar em
+**Conexões na API**. Configure `CLIENT_ID`, `CLIENT_SECRET` e
+`PLUGGY_ITEM_IDS` no ambiente **Production** do Static Web App. Use um ID
+por conexão, separado por vírgula quando houver mais de um. Cada conexão
+pode disponibilizar várias contas ou cartões. `PLUGGY_ITEM_ID` continua
+aceito quando `PLUGGY_ITEM_IDS` está vazio.
+
+Para usar o Passport localmente, configure as mesmas chaves no bloco
+`Values` de `api/local.settings.json` e reinicie a API. Para habilitar
+também **Sincronizar com a planilha**, configure `PLUGGY_SHEETS_WRITE_URL`
+e `PLUGGY_SHEETS_WRITE_SECRET` nesse arquivo. Use a configuração de
+leitura e o bypass local descritos acima.
 
 O menu **Open Finance** mostra os saldos, a distribuição mensal por status
 e o histórico por conta. O servidor reúne os lançamentos sincronizados na

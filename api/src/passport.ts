@@ -109,26 +109,42 @@ function response({ updatedAt, accounts }: PassportSnapshot, rows: Record<string
 }
 
 function passportAccessError(request: HttpRequest) {
+    if (request.headers.get('Sec-Fetch-Site') === 'cross-site')
+        return errorResponse(403, 'Abra o Open Finance pelo aplicativo.');
+    const localKey = process.env.LOCAL_FINANCE_OWNER_BYPASS;
+    if (process.env.AZURE_FUNCTIONS_ENVIRONMENT === 'Development' &&
+        !process.env.WEBSITE_INSTANCE_ID && !process.env.WEBSITE_SITE_NAME && !process.env.WEBSITE_HOSTNAME &&
+        localKey && localKey.length >= 32 &&
+        ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname) &&
+        tokenMatches(request.headers.get('x-local-finance-owner') ?? undefined, localKey))
+        return;
     const principal = readPrincipal(request);
     if (!principal) return errorResponse(401, 'Entre para consultar o Open Finance.');
     if (!principal.roles.includes('finance_owner'))
         return errorResponse(403, 'Sua conta não tem acesso ao Open Finance.');
-    if (request.headers.get('Sec-Fetch-Site') === 'cross-site')
-        return errorResponse(403, 'Abra o Open Finance pelo aplicativo.');
 }
 
-function configuredItem() {
-    const itemId = process.env.PLUGGY_ITEM_ID?.trim();
-    if (!itemId || !itemPattern.test(itemId) || !process.env.CLIENT_ID?.trim() || !process.env.CLIENT_SECRET?.trim())
-        return null;
-    return itemId;
+function configuredItems() {
+    const setting = process.env.PLUGGY_ITEM_IDS?.trim() || process.env.PLUGGY_ITEM_ID?.trim();
+    if (!setting) return null;
+    const items = setting.split(',').map((id) => id.trim().toLowerCase());
+    return items.every((id) => itemPattern.test(id)) ? [...new Set(items)].sort() : null;
+}
+
+function passportConfigured() {
+    return process.env.CLIENT_ID?.trim() && process.env.CLIENT_SECRET?.trim() ? configuredItems() : null;
+}
+
+function snapshotMatches(snapshot: PassportSnapshot, itemIds: string[]) {
+    const cached = snapshot.itemIds ?? (snapshot.itemId ? [snapshot.itemId.toLowerCase()] : []);
+    return cached.length === itemIds.length && itemIds.every((id, index) => id === cached[index]);
 }
 
 async function servePassport(request: HttpRequest, context: InvocationContext) {
     const accessError = passportAccessError(request);
     if (accessError) return accessError;
-    const itemId = configuredItem();
-    if (!itemId) return errorResponse(503, 'Configure CLIENT_ID, CLIENT_SECRET e PLUGGY_ITEM_ID do Passport no servidor.');
+    const itemIds = passportConfigured();
+    if (!itemIds) return errorResponse(503, 'Configure CLIENT_ID, CLIENT_SECRET e PLUGGY_ITEM_IDS do Passport no servidor.');
     let sheetRows: Record<string, unknown>[];
     try {
         const { data } = await readSheet('Open Finance');
@@ -146,10 +162,10 @@ async function servePassport(request: HttpRequest, context: InvocationContext) {
         });
         const snapshot = saved?.snapshot;
         const age = snapshot ? Date.now() - Date.parse(snapshot.updatedAt) : Infinity;
-        if (request.method === 'GET' && saved && !saved.dirty && snapshot?.itemId === itemId && age < maxSnapshotAge)
+        if (request.method === 'GET' && saved && !saved.dirty && snapshot && snapshotMatches(snapshot, itemIds) && age < maxSnapshotAge)
             return response(snapshot, sheetRows);
 
-        const updated = await fetchPassportSnapshot(itemId);
+        const updated = await fetchPassportSnapshot(itemIds);
         if (saved) await writeSnapshot(saved, updated, false).catch(() => {
             context.warn('Não foi possível salvar a cópia do Passport.');
         });
@@ -184,12 +200,12 @@ app.http('SyncPassportSheet', {
                 return errorResponse(502, 'Não foi possível consultar a última sincronização.');
             }
         }
-        const itemId = configuredItem();
-        if (!itemId) return errorResponse(503, 'Configure o acesso do Passport no servidor.');
+        const itemIds = passportConfigured();
+        if (!itemIds) return errorResponse(503, 'Configure o acesso do Passport e PLUGGY_ITEM_IDS no servidor.');
 
         try {
             const deadline = AbortSignal.timeout(38_000);
-            const rows = await fetchPassportArchive(itemId, deadline);
+            const rows = await fetchPassportArchive(itemIds, deadline);
             const result = await sheet.sync(rows, deadline);
             return { headers: { 'Cache-Control': 'no-store' }, jsonBody: result };
         } catch (error) {
@@ -218,8 +234,8 @@ app.http('PassportWebhook', {
     methods: ['POST'], authLevel: 'anonymous', route: 'webhooks/passport/{token}',
     handler: async (request) => {
         const token = process.env.PLUGGY_PASSPORT_WEBHOOK_TOKEN;
-        const item = process.env.PLUGGY_ITEM_ID;
-        if (!token || token.length < 32 || !item || !itemPattern.test(item)) return { status: 503 };
+        const items = configuredItems();
+        if (!token || token.length < 32 || !items) return { status: 503 };
         if (!tokenMatches(request.params.token, token)) return { status: 401 };
         const body = await readBody(request);
         if (!body) return { status: 413 };
@@ -230,7 +246,8 @@ app.http('PassportWebhook', {
             return { status: 400 };
         }
         if (!notification || typeof notification.event !== 'string') return { status: 400 };
-        if (notification.itemId === item && refreshEvents.has(notification.event)) {
+        if (typeof notification.itemId === 'string' && items.includes(notification.itemId.toLowerCase()) &&
+            refreshEvents.has(notification.event)) {
             // Record only that the next protected read must refresh. Never trust data in the notification.
             const deadline = AbortSignal.timeout(4_000);
             try {

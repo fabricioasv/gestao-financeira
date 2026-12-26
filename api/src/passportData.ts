@@ -15,12 +15,14 @@ interface Transaction {
     date: string;
     amount: number;
     currencyCode: string;
+    direction?: 'DEBIT' | 'CREDIT';
     status?: string;
     category?: string;
 }
 
 export interface PassportSnapshot {
-    itemId: string;
+    itemId?: string;
+    itemIds?: string[];
     updatedAt: string;
     accounts: Array<Account & { transactions: Transaction[] }>;
 }
@@ -77,19 +79,19 @@ async function passportHeaders(deadline?: AbortSignal) {
     return { 'X-API-KEY': auth.apiKey };
 }
 
-export async function fetchPassportSnapshot(itemId: string): Promise<PassportSnapshot> {
-    const headers = await passportHeaders();
-    const accountRows = records(await request('contas', `accounts?${new URLSearchParams({ itemId })}`, { headers }), 'contas');
-    const accounts = await Promise.all(accountRows.flatMap((row) => {
-        if (typeof row.id !== 'string' || !row.id) return [];
+export async function fetchPassportSnapshot(itemIds: string[]): Promise<PassportSnapshot> {
+    const deadline = AbortSignal.timeout(20_000);
+    const headers = await passportHeaders(deadline);
+    const accountRows = await fetchPassportAccounts(itemIds, headers, deadline);
+    const accounts = await Promise.all([...accountRows].map(([id, row]) => {
         const account: Account = {
-            id: row.id,
+            id,
             name: typeof row.name === 'string' ? row.name : 'Conta',
             type: typeof row.type === 'string' ? row.type : '',
             balance: typeof row.balance === 'number' && Number.isFinite(row.balance) ? row.balance : null,
             currencyCode: typeof row.currencyCode === 'string' ? row.currencyCode : 'BRL',
         };
-        return [request('lançamentos', `v2/transactions?${new URLSearchParams({ accountId: account.id })}`, { headers })
+        return request('lançamentos', `v2/transactions?${new URLSearchParams({ accountId: account.id })}`, { headers }, deadline)
             .then((body) => {
                 const transactions = new Map<string, Transaction>();
                 for (const tx of records(body, 'lançamentos')) {
@@ -99,15 +101,16 @@ export async function fetchPassportSnapshot(itemId: string): Promise<PassportSna
                         id: tx.id, date: tx.date, amount: tx.amount,
                         description: typeof tx.description === 'string' ? tx.description : 'Lançamento',
                         currencyCode: typeof tx.currencyCode === 'string' ? tx.currencyCode : account.currencyCode,
+                        direction: tx.type === 'DEBIT' || tx.type === 'CREDIT' ? tx.type : undefined,
                         status: text(tx.status),
                         category: text(tx.category),
                     });
                 }
                 return { ...account, transactions: [...transactions.values()]
                     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, maxTransactions) };
-            })];
+            });
     }));
-    return { itemId, updatedAt: new Date().toISOString(), accounts };
+    return { itemIds, updatedAt: new Date().toISOString(), accounts };
 }
 
 export type PassportSheetRow = [
@@ -116,9 +119,23 @@ export type PassportSheetRow = [
 ];
 const maxImportRows = 20_000;
 
-export async function fetchPassportArchive(itemId: string, deadline: AbortSignal): Promise<PassportSheetRow[]> {
+export async function fetchPassportArchive(itemIds: string[], deadline: AbortSignal): Promise<PassportSheetRow[]> {
     const headers = await passportHeaders(deadline);
+    const accounts = await fetchPassportAccounts(itemIds, headers, deadline);
     const archive = new Map<string, PassportSheetRow>();
+    await Promise.all([...accounts].map(([accountId, account]) =>
+        collectAccountTransactions(account, accountId, headers, deadline, archive)));
+    return [...archive.values()].sort((left, right) => right[0].localeCompare(left[0]) ||
+        left[8].localeCompare(right[8]) || left[9].localeCompare(right[9]));
+}
+
+async function fetchPassportAccounts(itemIds: string[], headers: Record<string, string>, deadline: AbortSignal) {
+    const results = await Promise.all(itemIds.map((itemId) => fetchItemAccounts(itemId, headers, deadline)));
+    return new Map(results.flatMap((accounts) => [...accounts]));
+}
+
+async function fetchItemAccounts(itemId: string, headers: Record<string, string>, deadline: AbortSignal) {
+    const accounts = new Map<string, Record<string, unknown>>();
     let accountPage = 1;
     let totalPages = 1;
     do {
@@ -130,12 +147,11 @@ export async function fetchPassportArchive(itemId: string, deadline: AbortSignal
         for (const account of records(body, 'contas')) {
             if (typeof account.id !== 'string' || !account.id)
                 throw new PassportRequestError('contas', 200, 'ID_AUSENTE');
-            await collectAccountTransactions(account, account.id, headers, deadline, archive);
+            accounts.set(account.id, account);
         }
         accountPage++;
     } while (accountPage <= totalPages);
-    return [...archive.values()].sort((left, right) => right[0].localeCompare(left[0]) ||
-        left[8].localeCompare(right[8]) || left[9].localeCompare(right[9]));
+    return accounts;
 }
 
 async function collectAccountTransactions(
